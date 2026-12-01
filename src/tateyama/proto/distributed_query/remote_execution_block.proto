@@ -150,4 +150,3 @@ message ResultColumn {
   bool nullable = 3;
   bytes type_payload = 4;
 }
-
