@@ -24,6 +24,8 @@ namespace tateyama::metrics::resource {
 class metrics_item_slot_impl {
 public:
     metrics_item_slot_impl() = default;
+    // Pull-style metric: sample an owner-managed value at collection time.
+    // Use when the value is updated independently, such as concurrent atomic counters.
     explicit metrics_item_slot_impl(std::function<double()> reader) : reader_(std::move(reader)) {}
 
     void set(double value) {
