@@ -84,7 +84,11 @@ private:
     std::set<std::shared_ptr<ipc_writer>, tateyama::endpoint::common::pointer_comp<ipc_writer>> data_writers_{};
     mutable std::mutex mutex_{};
 
-    void shutdown();
+    /**
+     * @brief release the writers and hand over the result set to the garbage collector
+     * @param force_close true to mark the result set closed beforehand, used when the request has been canceled
+     */
+    void shutdown(bool force_close = false);
 };
 
 /**
@@ -128,7 +132,6 @@ private:
     garbage_collector& garbage_collector_;
     const std::function<void(void)> clean_up_;
     const std::thread::id worker_;
-    server_wire_container::resultset_wires_container* resultset_wires_shutdown_{};
 
     void server_diagnostics(std::string_view diagnostic_record);
 };

@@ -15,7 +15,6 @@
  */
 #pragma once
 
-#include <algorithm>
 #include <set>
 #include <mutex>
 #include <condition_variable>
@@ -487,17 +486,6 @@ public:
                 e->force_close();
             }
             force_close_ = true;
-        }
-        // the element is marked closed and left in the set, so that dump() frees it once it becomes disposable
-        void notify_error(resultset_wires_container* resultset_wires) override {
-            if (resultset_wires) {
-                std::scoped_lock<std::mutex> lock(mtx_put_);
-                auto it = std::find_if(resultset_wires_set_.begin(), resultset_wires_set_.end(),
-                                       [resultset_wires](const auto& e){ return e.get() == resultset_wires; });
-                if (it != resultset_wires_set_.end()) {
-                    (*it)->force_close();
-                }
-            }
         }
 
     private:

@@ -87,11 +87,10 @@ void ipc_response::error(proto::diagnostics::Record const& record) {
     if (complete_gate_.compare_exchange_strong(expected, true)) {
         VLOG_LP(log_trace) << static_cast<const void*>(&server_wire_) << " slot = " << index_;  //NOLINT
         if (data_channel_) {
-            std::dynamic_pointer_cast<ipc_data_channel>(data_channel_)->shutdown();  // Guard against improper operation
+            // Guard against improper operation.
+            // If the request has been canceled, mark the result set closed so that it is freed by the garbage collector.
+            std::dynamic_pointer_cast<ipc_data_channel>(data_channel_)->shutdown(check_cancel());
             data_channel_.reset();
-        }
-        if (resultset_wires_shutdown_ && check_cancel()) {
-            garbage_collector_.notify_error(resultset_wires_shutdown_);
         }
 
         std::string s{};
@@ -135,7 +134,6 @@ tateyama::status ipc_response::acquire_channel(std::string_view name, std::share
     }
     try {
         data_channel_ = std::make_shared<ipc_data_channel>(server_wire_.create_resultset_wires(name, max_writer_count), garbage_collector_);
-        resultset_wires_shutdown_ = std::dynamic_pointer_cast<ipc_data_channel>(data_channel_)->resultset_wires_.get();
     } catch (std::exception &ex) {
         ch = nullptr;
 
@@ -211,10 +209,13 @@ tateyama::status ipc_data_channel::release(tateyama::api::server::writer& wrt) {
     return tateyama::status::unknown;
 }
 
-void ipc_data_channel::shutdown() {
+void ipc_data_channel::shutdown(bool force_close) {
     std::unique_lock lock{mutex_};
 
     if (resultset_wires_) {
+        if (force_close) {
+            resultset_wires_->force_close();
+        }
         resultset_wires_->set_eor();
         for (auto&& it = data_writers_.begin(), last = data_writers_.end(); it != last;) {
             (*it)->release();
