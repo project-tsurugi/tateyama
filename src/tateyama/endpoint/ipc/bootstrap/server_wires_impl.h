@@ -353,12 +353,10 @@ public:
         // in case of the client timeout of keep alive and/or cancel request.
         // the buffer is not freed here, as writer threads may still be using it;
         // it is freed by the destructor, invoked by garbage_collector::dump() once the writers become disposable.
+        // shm_resultset_wires_ must be kept valid here, as is_closed(), acquire() and notify_eor_conditional()
+        // may still be called by other threads after force_close().
         void force_close() override {
             shm_resultset_wires_->set_closed();
-            if (server_) {
-                std::scoped_lock<std::mutex> lock(mtx_shm_);
-                shm_resultset_wires_ = nullptr;
-            }
         }
 
         void add_released_writer(unq_p_resultset_wire_conteiner resultset_wire) {
