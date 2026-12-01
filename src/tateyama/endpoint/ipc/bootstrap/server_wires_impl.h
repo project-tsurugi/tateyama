@@ -711,8 +711,8 @@ private:
     wire_container_impl request_wire_{};
     response_wire_container_impl response_wire_{};
     tateyama::common::wire::status_provider* status_provider_{};
-    std::unique_ptr<garbage_collector_impl> garbage_collector_impl_;
     mutable std::mutex mtx_shm_{};
+    std::unique_ptr<garbage_collector_impl> garbage_collector_impl_;
 
     std::size_t datachannel_buffer_size_;
     const std::function<void(void)> clean_up_;
