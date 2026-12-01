@@ -291,7 +291,9 @@ public:
                 if (server_) {
                     std::scoped_lock<std::mutex> lock(mtx_shm_);
                     if (shm_resultset_wires_) {
-                        boost::interprocess::shared_memory_object::remove(rsw_name_.c_str());
+                        // shm_resultset_wires is a named object in the managed shared memory of the session,
+                        // so it must be released by destroy<>(), not by shared_memory_object::remove()
+                        managed_shm_ptr_->destroy<tateyama::common::wire::shm_resultset_wires>(rsw_name_.c_str());
                         VLOG_LP(log_trace) << "free " << datachannel_buffer_size_ << " byte " << rsw_name_ << " buffer in the shared memory, and the free space increased to " << managed_shm_ptr_->get_free_memory() << " bytes.";
                     }
                 }
@@ -346,7 +348,6 @@ public:
             shm_resultset_wires_->set_closed();
             if (server_) {
                 std::scoped_lock<std::mutex> lock(mtx_shm_);
-                boost::interprocess::shared_memory_object::remove(rsw_name_.c_str());
                 shm_resultset_wires_ = nullptr;
             }
         }
