@@ -15,6 +15,7 @@
  */
 #pragma once
 
+#include <algorithm>
 #include <set>
 #include <mutex>
 #include <condition_variable>
@@ -477,22 +478,24 @@ public:
             std::scoped_lock<std::mutex> lock(mtx_put_);
             return resultset_wires_set_.empty() || force_close_;
         }
-        void force_close() override {  // in case of the client timeout of keep alive
+        // in case of the client timeout of keep alive.
+        // the elements are not erased here (erasing them while iterating the set is undefined behavior);
+        // they are destroyed together with this object when the session ends.
+        void force_close() override {
             std::scoped_lock<std::mutex> lock(mtx_put_);
-            for (const auto& it : resultset_wires_set_) {
-                it->force_close();
-                resultset_wires_set_.erase(it);
+            for (const auto& e : resultset_wires_set_) {
+                e->force_close();
             }
             force_close_ = true;
         }
+        // the element is marked closed and left in the set, so that dump() frees it once it becomes disposable
         void notify_error(resultset_wires_container* resultset_wires) override {
             if (resultset_wires) {
                 std::scoped_lock<std::mutex> lock(mtx_put_);
-                for (const auto& it : resultset_wires_set_) {
-                    if (it.get() == resultset_wires) {
-                        it->force_close();
-                        resultset_wires_set_.erase(it);
-                    }
+                auto it = std::find_if(resultset_wires_set_.begin(), resultset_wires_set_.end(),
+                                       [resultset_wires](const auto& e){ return e.get() == resultset_wires; });
+                if (it != resultset_wires_set_.end()) {
+                    (*it)->force_close();
                 }
             }
         }
