@@ -291,10 +291,16 @@ public:
                 if (server_) {
                     std::scoped_lock<std::mutex> lock(mtx_shm_);
                     if (shm_resultset_wires_) {
-                        // shm_resultset_wires is a named object in the managed shared memory of the session,
-                        // so it must be released by destroy<>(), not by shared_memory_object::remove()
-                        managed_shm_ptr_->destroy<tateyama::common::wire::shm_resultset_wires>(rsw_name_.c_str());
-                        VLOG_LP(log_trace) << "free " << datachannel_buffer_size_ << " byte " << rsw_name_ << " buffer in the shared memory, and the free space increased to " << managed_shm_ptr_->get_free_memory() << " bytes.";
+                        if (is_disposable()) {
+                            // shm_resultset_wires is a named object in the managed shared memory of the session,
+                            // so it must be released by destroy<>(), not by shared_memory_object::remove()
+                            managed_shm_ptr_->destroy<tateyama::common::wire::shm_resultset_wires>(rsw_name_.c_str());
+                            VLOG_LP(log_trace) << "free " << datachannel_buffer_size_ << " byte " << rsw_name_ << " buffer in the shared memory, and the free space increased to " << managed_shm_ptr_->get_free_memory() << " bytes.";
+                        } else {
+                            // a writer thread may still be writing into the buffer, so it is not safe to free it here.
+                            // the buffer is reclaimed when the shared memory of the session is removed.
+                            VLOG_LP(log_debug) << "skip freeing " << rsw_name_ << " buffer in the shared memory, as a writer thread is still active";
+                        }
                     }
                 }
             } catch (std::exception& e) {
@@ -344,7 +350,10 @@ public:
             }
             return true;
         }
-        void force_close() override {  // in case of the client timeout of keep alive and/or cancel request
+        // in case of the client timeout of keep alive and/or cancel request.
+        // the buffer is not freed here, as writer threads may still be using it;
+        // it is freed by the destructor, invoked by garbage_collector::dump() once the writers become disposable.
+        void force_close() override {
             shm_resultset_wires_->set_closed();
             if (server_) {
                 std::scoped_lock<std::mutex> lock(mtx_shm_);

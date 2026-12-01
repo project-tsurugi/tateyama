@@ -220,11 +220,9 @@ void ipc_data_channel::shutdown() {
             (*it)->release();
             it = data_writers_.erase(it);
         }
-        if (!resultset_wires_->is_closed()) {
-            garbage_collector_.put(std::move(resultset_wires_));
-        } else {
-            resultset_wires_ = nullptr;
-        }
+        // always hand over to the garbage collector, even if the client has already closed the result set,
+        // since writer threads may still be using the buffer; it is freed once the writers become disposable.
+        garbage_collector_.put(std::move(resultset_wires_));
     }
 }
 
