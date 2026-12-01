@@ -288,10 +288,20 @@ public:
         }
         ~resultset_wires_container_impl() override {
             try {
-                if (server_ && !force_close_) {
+                if (server_) {
                     std::scoped_lock<std::mutex> lock(mtx_shm_);
-                    managed_shm_ptr_->destroy<tateyama::common::wire::shm_resultset_wires>(rsw_name_.c_str());
-                    VLOG_LP(log_trace) << "free " << datachannel_buffer_size_ << " byte " << rsw_name_ << " buffer in the shared memory, and the free space increased to " << managed_shm_ptr_->get_free_memory() << " bytes.";
+                    if (shm_resultset_wires_) {
+                        if (is_disposable()) {
+                            // shm_resultset_wires is a named object in the managed shared memory of the session,
+                            // so it must be released by destroy<>(), not by shared_memory_object::remove()
+                            managed_shm_ptr_->destroy<tateyama::common::wire::shm_resultset_wires>(rsw_name_.c_str());
+                            VLOG_LP(log_trace) << "free " << datachannel_buffer_size_ << " byte " << rsw_name_ << " buffer in the shared memory, and the free space increased to " << managed_shm_ptr_->get_free_memory() << " bytes.";
+                        } else {
+                            // a writer thread may still be writing into the buffer, so it is not safe to free it here.
+                            // the buffer is reclaimed when the shared memory of the session is removed.
+                            VLOG_LP(log_debug) << "skip freeing " << rsw_name_ << " buffer in the shared memory, as a writer thread is still active";
+                        }
+                    }
                 }
             } catch (std::exception& e) {
                 LOG_LP(WARNING) << e.what();
@@ -340,10 +350,13 @@ public:
             }
             return true;
         }
-        // in case lost client or shutdown request
+        // in case of the client timeout of keep alive and/or cancel request.
+        // the buffer is not freed here, as writer threads may still be using it;
+        // it is freed by the destructor, invoked by garbage_collector::dump() once the writers become disposable.
+        // shm_resultset_wires_ must be kept valid here, as is_closed(), acquire() and notify_eor_conditional()
+        // may still be called by other threads after force_close().
         void force_close() override {
             shm_resultset_wires_->set_closed();
-            force_close_ = true;
         }
 
         void add_released_writer(unq_p_resultset_wire_conteiner resultset_wire) {
@@ -387,7 +400,6 @@ public:
         std::string rsw_name_;
         tateyama::common::wire::shm_resultset_wires* shm_resultset_wires_{};
         bool server_;
-        bool force_close_{};
         std::mutex& mtx_shm_;
         std::size_t datachannel_buffer_size_;
 
@@ -465,10 +477,13 @@ public:
             std::scoped_lock<std::mutex> lock(mtx_put_);
             return resultset_wires_set_.empty() || force_close_;
         }
+        // in case of the client timeout of keep alive.
+        // the elements are not erased here (erasing them while iterating the set is undefined behavior);
+        // they are destroyed together with this object when the session ends.
         void force_close() override {
             std::scoped_lock<std::mutex> lock(mtx_put_);
-            for (const auto& it : resultset_wires_set_) {
-                it->force_close();
+            for (const auto& e : resultset_wires_set_) {
+                e->force_close();
             }
             force_close_ = true;
         }
@@ -580,7 +595,7 @@ public:
         void notify_shutdown() override {
             wire_->notify_shutdown();
         }
-        void force_close() {
+        void force_close() {  // in case of the client timeout of keep alive
             wire_->force_close();
         }
 
@@ -678,7 +693,7 @@ public:
     }
 
     /**
-     * @brief notify worker thread of the client timeout
+     * @brief notify worker thread of the client timeout of keep alive
      */
     void force_close() override {
         response_wire_.force_close();

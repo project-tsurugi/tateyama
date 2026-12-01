@@ -33,7 +33,7 @@ tateyama::status ipc_response::body(std::string_view body) {
         VLOG_LP(log_trace) << static_cast<const void*>(&server_wire_) << " length = " << body.length() << " slot = " << index_;  //NOLINT
         if (data_channel_) {
             std::dynamic_pointer_cast<ipc_data_channel>(data_channel_)->shutdown();  // Guard against improper operation
-            data_channel_ = nullptr;
+            data_channel_.reset();
         }
 
         std::stringstream ss{};
@@ -87,8 +87,10 @@ void ipc_response::error(proto::diagnostics::Record const& record) {
     if (complete_gate_.compare_exchange_strong(expected, true)) {
         VLOG_LP(log_trace) << static_cast<const void*>(&server_wire_) << " slot = " << index_;  //NOLINT
         if (data_channel_) {
-            std::dynamic_pointer_cast<ipc_data_channel>(data_channel_)->shutdown();  // Guard against improper operation
-            data_channel_ = nullptr;
+            // Guard against improper operation.
+            // If the request has been canceled, mark the result set closed so that it is freed by the garbage collector.
+            std::dynamic_pointer_cast<ipc_data_channel>(data_channel_)->shutdown(check_cancel());
+            data_channel_.reset();
         }
 
         std::string s{};
@@ -207,20 +209,21 @@ tateyama::status ipc_data_channel::release(tateyama::api::server::writer& wrt) {
     return tateyama::status::unknown;
 }
 
-void ipc_data_channel::shutdown() {
+void ipc_data_channel::shutdown(bool force_close) {
     std::unique_lock lock{mutex_};
 
     if (resultset_wires_) {
+        if (force_close) {
+            resultset_wires_->force_close();
+        }
         resultset_wires_->set_eor();
         for (auto&& it = data_writers_.begin(), last = data_writers_.end(); it != last;) {
             (*it)->release();
             it = data_writers_.erase(it);
         }
-        if (!resultset_wires_->is_closed()) {
-            garbage_collector_.put(std::move(resultset_wires_));
-        } else {
-            resultset_wires_ = nullptr;
-        }
+        // always hand over to the garbage collector, even if the client has already closed the result set,
+        // since writer threads may still be using the buffer; it is freed once the writers become disposable.
+        garbage_collector_.put(std::move(resultset_wires_));
     }
 }
 

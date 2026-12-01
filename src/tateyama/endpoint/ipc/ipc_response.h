@@ -84,7 +84,11 @@ private:
     std::set<std::shared_ptr<ipc_writer>, tateyama::endpoint::common::pointer_comp<ipc_writer>> data_writers_{};
     mutable std::mutex mutex_{};
 
-    void shutdown();
+    /**
+     * @brief release the writers and hand over the result set to the garbage collector
+     * @param force_close true to mark the result set closed beforehand, used when the request has been canceled
+     */
+    void shutdown(bool force_close = false);
 };
 
 /**
@@ -106,7 +110,7 @@ public:
         worker_(worker) {
     }
     ~ipc_response() override {
-        data_channel_ = nullptr;
+        data_channel_.reset();
     }
 
     /**
