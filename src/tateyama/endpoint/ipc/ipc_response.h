@@ -66,7 +66,7 @@ public:
         : resultset_wires_(std::move(resultset_wires)), garbage_collector_(gc) {
     }
     ~ipc_data_channel() override {
-        shutdown();
+        shutdown(false);
     }
 
     ipc_data_channel(ipc_data_channel const&) = delete;
@@ -88,7 +88,7 @@ private:
      * @brief release the writers and hand over the result set to the garbage collector
      * @param force_close true to mark the result set closed beforehand, used when the request has been canceled
      */
-    void shutdown(bool force_close = false);
+    void shutdown(bool force_close);
 };
 
 /**

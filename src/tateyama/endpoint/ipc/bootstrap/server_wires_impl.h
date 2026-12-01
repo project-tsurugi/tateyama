@@ -156,6 +156,7 @@ public:
         resultset_wire_container_impl& operator = (resultset_wire_container_impl&&) = delete;
 
         void operator()() {
+            pthread_setname_np(pthread_self(), "ipc_resultset_worker");
             while (true) {
                 {
                     std::unique_lock<std::mutex> lock(mtx_queue_);
@@ -291,7 +292,7 @@ public:
                 if (server_) {
                     std::scoped_lock<std::mutex> lock(mtx_shm_);
                     if (shm_resultset_wires_) {
-                        if (is_disposable()) {
+                        if (is_disposable() && !forced_close_) {
                             // shm_resultset_wires is a named object in the managed shared memory of the session,
                             // so it must be released by destroy<>(), not by shared_memory_object::remove()
                             managed_shm_ptr_->destroy<tateyama::common::wire::shm_resultset_wires>(rsw_name_.c_str());
@@ -357,6 +358,7 @@ public:
         // may still be called by other threads after force_close().
         void force_close() override {
             shm_resultset_wires_->set_closed();
+            forced_close_ = true;
         }
 
         void add_released_writer(unq_p_resultset_wire_conteiner resultset_wire) {
@@ -408,6 +410,7 @@ public:
         std::atomic_ulong completed_writers_{};
         std::atomic_bool eor_{};
         std::atomic_flag notify_eor_{};
+        bool forced_close_{};
         mutable std::mutex mtx_released_writers_{};
         
         friend class resultset_wire_container_impl;

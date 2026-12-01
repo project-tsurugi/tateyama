@@ -32,7 +32,7 @@ tateyama::status ipc_response::body(std::string_view body) {
     if (complete_gate_.compare_exchange_strong(expected, true)) {
         VLOG_LP(log_trace) << static_cast<const void*>(&server_wire_) << " length = " << body.length() << " slot = " << index_;  //NOLINT
         if (data_channel_) {
-            std::dynamic_pointer_cast<ipc_data_channel>(data_channel_)->shutdown();  // Guard against improper operation
+            std::dynamic_pointer_cast<ipc_data_channel>(data_channel_)->shutdown(check_cancel());  // Guard against improper operation
             data_channel_.reset();
         }
 
@@ -156,7 +156,7 @@ tateyama::status ipc_response::release_channel(tateyama::api::server::data_chann
     VLOG_LP(log_trace) << static_cast<const void*>(&server_wire_) << " data_channel_ = " << static_cast<const void*>(data_channel_.get());  //NOLINT
 
     if (data_channel_.get() == &ch) {
-        std::dynamic_pointer_cast<ipc_data_channel>(data_channel_)->shutdown();
+        std::dynamic_pointer_cast<ipc_data_channel>(data_channel_)->shutdown(check_cancel());
         data_channel_ = nullptr;
         set_state(state::released);
         return tateyama::status::ok;
