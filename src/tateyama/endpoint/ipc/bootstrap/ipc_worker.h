@@ -49,6 +49,7 @@ private:
     std::unique_ptr<server_wire_container_impl> wire_;
     server_wire_container_impl::wire_container_impl* request_wire_container_;
     const tateyama::endpoint::common::configuration& conf_;
+    bool notiry_expiration_time_over_{};
 
     void resultset_force_close() override {
         wire_->get_garbage_collector()->force_close();
@@ -59,6 +60,8 @@ private:
         gc->dump();
         return !gc->empty();
     }
+
+    bool handle_peep_exception();
 };
 
 }

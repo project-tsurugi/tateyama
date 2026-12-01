@@ -31,6 +31,9 @@ void ipc_worker::run() {  // NOLINT(readability-function-cognitive-complexity)
         try {
             hdr = request_wire_container_->peep();
         } catch (std::exception &ex) {
+            if (handle_peep_exception()) {
+                break;
+            }
             continue;
         }
         if (hdr.get_length() == 0 && hdr.get_idx() == tateyama::common::wire::message_header::terminate_request) {
@@ -55,22 +58,12 @@ void ipc_worker::run() {  // NOLINT(readability-function-cognitive-complexity)
     const std::chrono::time_point session_start_time = std::chrono::steady_clock::now();
     tateyama::endpoint::altimeter::session_start(conf_.database_info(), resources().session_info());
 #endif
-    bool notiry_expiration_time_over{};
     while(true) {
         try {
             hdr = request_wire_container_->peep();
         } catch (std::exception &ex) {
-            care_reqreses();
-            if (check_shutdown_request() && is_completed()) {
-                VLOG_LP(log_trace) << "terminate worker thread for session " << session_id() << ", as it has received a shutdown request";
-                break;  // break the while loop
-            }
-            if (!notiry_expiration_time_over) {
-                if (is_expiration_time_over()) {
-                    wire_->force_close();
-                    request_shutdown(tateyama::session::shutdown_request_type::forceful);
-                    notiry_expiration_time_over = true;
-                }
+            if (handle_peep_exception()) {
+                break;
             }
             continue;
         }
@@ -173,6 +166,22 @@ bool ipc_worker::terminate(tateyama::session::shutdown_request_type type) {
     auto rv = request_shutdown(type);
     wire_->get_request_wire()->notify();
     return rv;
+}
+
+bool ipc_worker::handle_peep_exception() {
+    care_reqreses();
+    if (check_shutdown_request() && is_completed()) {
+        VLOG_LP(log_trace) << "terminate worker thread for session " << session_id() << ", as it has received a shutdown request";
+        return true;
+    }
+    if (!notiry_expiration_time_over_) {
+        if (is_expiration_time_over()) {
+            wire_->force_close();
+            request_shutdown(tateyama::session::shutdown_request_type::forceful);
+            notiry_expiration_time_over_ = true;
+        }
+    }
+    return false;
 }
 
 }
