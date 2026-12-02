@@ -62,6 +62,7 @@ private:
     }
 
     bool handle_peep_exception();
+    void on_response_completed(std::size_t index);
 };
 
 }

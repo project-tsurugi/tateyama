@@ -699,6 +699,15 @@ protected:
         }
     }
 
+    /**
+     * @brief returns whether a shutdown has been requested, without side effects unlike check_shutdown_request()
+     */
+    [[nodiscard]] bool is_shutdown_requested() const {
+        auto sr = session_context_->shutdown_request();
+        return (sr == tateyama::session::shutdown_request_type::graceful) ||
+            (sr == tateyama::session::shutdown_request_type::forceful);
+    }
+
     bool check_shutdown_request() {
         auto sr = session_context_->shutdown_request();
         if ((sr == tateyama::session::shutdown_request_type::forceful) && !cancel_requested_to_all_responses_) {
