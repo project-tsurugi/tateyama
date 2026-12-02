@@ -35,6 +35,10 @@ ipc_client::ipc_client(std::shared_ptr<tateyama::api::configuration::whole> cons
 }
 
 ipc_client::ipc_client(std::string_view name, std::size_t session_id, tateyama::proto::endpoint::request::Handshake& hs)
+    : ipc_client(name, session_id, hs, false) {
+}
+
+ipc_client::ipc_client(std::string_view name, std::size_t session_id, tateyama::proto::endpoint::request::Handshake& hs, bool skip_handshake)
     : endpoint_handshake_(hs), database_name_(name), session_id_(session_id) {
 
     session_name_ = database_name_ + "-" + std::to_string(session_id_);
@@ -42,7 +46,9 @@ ipc_client::ipc_client(std::string_view name, std::size_t session_id, tateyama::
     request_wire_ = &swc_->get_request_wire();
     response_wire_ = &swc_->get_response_wire();
 
-    handshake();
+    if (!skip_handshake) {
+        handshake();
+    }
 }
 
 static constexpr tsubakuro::common::wire::message_header::index_type ipc_test_index = 135;
