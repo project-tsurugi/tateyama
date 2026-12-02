@@ -37,6 +37,10 @@ public:
     ipc_client(std::string_view database_name, std::size_t session_id, tateyama::proto::endpoint::request::Handshake& hs);
     ipc_client(std::string_view database_name, std::size_t session_id) : ipc_client(database_name, session_id, default_endpoint_handshake_) {
     }
+    ipc_client(std::string_view database_name, std::size_t session_id, tateyama::proto::endpoint::request::Handshake& hs, bool skip_handshake);
+    // for the test of a client that connects but does not perform the handshake
+    ipc_client(std::string_view database_name, std::size_t session_id, bool skip_handshake) : ipc_client(database_name, session_id, default_endpoint_handshake_, skip_handshake) {
+    }
 
     ipc_client(std::shared_ptr<tateyama::api::configuration::whole> const &cfg, tateyama::proto::endpoint::request::Handshake& hs, bool skip_handshake);
     explicit ipc_client(std::shared_ptr<tateyama::api::configuration::whole> const &cfg) : ipc_client(cfg, default_endpoint_handshake_, false) {

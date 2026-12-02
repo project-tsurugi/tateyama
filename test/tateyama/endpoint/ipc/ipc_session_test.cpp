@@ -348,4 +348,88 @@ TEST_F(ipc_session_test, graceful_shutdown_before_request) {
     EXPECT_THROW(client_->receive(res, type), std::runtime_error);
 }
 
+// Tests for a client that connects to the session but does not perform the handshake,
+// such as a client that attempts an IPC connection during BOOTING_UP and then times out
+// (https://github.com/project-tsurugi/tsurugi-issues/issues/1663).
+class ipc_session_before_handshake_test : public tateyama::test_utils::Test {
+    static constexpr std::size_t session_id = 124;
+
+    void SetUp() override {
+        std::string session_name{database_name};
+        session_name += "-";
+        session_name += std::to_string(session_id);
+        auto wire = std::make_unique<bootstrap::server_wire_container_impl>(session_name, "dummy_mutex_file_name", datachannel_buffer_size, 16);
+        session_bridge_ = std::make_shared<session::resource::bridge>();
+        test_environment_.resource_repository().add(session_bridge_);
+        conf_ = std::make_unique<tateyama::endpoint::common::configuration>(tateyama::endpoint::common::connection_type::ipc, test_environment_);
+        worker_ = std::make_unique<tateyama::endpoint::ipc::bootstrap::ipc_worker>(service_, *conf_, session_id, std::move(wire));
+        tateyama::server::ipc_listener_for_session_test::run(*worker_);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        client_ = std::make_unique<ipc_client>(database_name, session_id, true);  // skip the handshake
+    }
+
+    void TearDown() override {
+        tateyama::server::ipc_listener_for_session_test::wait(*worker_);
+    }
+
+protected:
+    std::unique_ptr<tateyama::endpoint::common::configuration> conf_{};
+    service_for_ipc_session_test service_{};
+    std::unique_ptr<tateyama::endpoint::ipc::bootstrap::ipc_worker> worker_{};
+    std::shared_ptr<session::resource::bridge> session_bridge_{};
+    std::unique_ptr<ipc_client> client_{};
+
+    bool wait_for_termination(std::chrono::milliseconds timeout) {
+        auto deadline = std::chrono::steady_clock::now() + timeout;
+        while (std::chrono::steady_clock::now() < deadline) {
+            if (worker_->is_terminated()) {
+                return true;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        return worker_->is_terminated();
+    }
+    // In case the worker does not terminate, let it terminate by the disconnection of the client,
+    // so that TearDown() does not hang.
+    void ensure_termination() {
+        if (!worker_->is_terminated()) {
+            client_->disconnect();
+        }
+    }
+
+    static constexpr std::size_t my_session_id_before_handshake = session_id;
+};
+
+// tgctl shutdown (forceful) must terminate the worker waiting for the handshake
+TEST_F(ipc_session_before_handshake_test, forceful_shutdown) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    EXPECT_FALSE(worker_->is_terminated());
+
+    worker_->terminate(tateyama::session::shutdown_request_type::forceful);
+    EXPECT_TRUE(wait_for_termination(std::chrono::milliseconds(1000)));
+    ensure_termination();
+}
+
+// tgctl shutdown (graceful) must terminate the worker waiting for the handshake
+TEST_F(ipc_session_before_handshake_test, graceful_shutdown) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    EXPECT_FALSE(worker_->is_terminated());
+
+    worker_->terminate(tateyama::session::shutdown_request_type::graceful);
+    EXPECT_TRUE(wait_for_termination(std::chrono::milliseconds(1000)));
+    ensure_termination();
+}
+
+// the worker waiting for the handshake must terminate when the expiration time is over
+TEST_F(ipc_session_before_handshake_test, expiration_time_over) {
+    // refresh_timeout cannot be shorter than 120 seconds, so set the expiration time directly
+    auto context = session_bridge_->sessions_core().sessions().find_session(my_session_id_before_handshake);
+    ASSERT_TRUE(context);
+    context->expiration_time(tateyama::session::session_context::expiration_time_type::clock::now() - std::chrono::seconds(1));
+
+    // the expiration is checked at a timeout of peep() (every 2 seconds), and the worker terminates at the next one
+    EXPECT_TRUE(wait_for_termination(std::chrono::milliseconds(6000)));
+    ensure_termination();
+}
+
 } // namespace tateyama::endpoint::ipc
