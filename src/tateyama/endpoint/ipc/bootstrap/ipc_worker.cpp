@@ -174,11 +174,11 @@ bool ipc_worker::handle_peep_exception() {
         VLOG_LP(log_trace) << "terminate worker thread for session " << session_id() << ", as it has received a shutdown request";
         return true;
     }
-    if (!notiry_expiration_time_over_) {
+    if (!notify_expiration_time_over_) {
         if (is_expiration_time_over()) {
             wire_->force_close();
             request_shutdown(tateyama::session::shutdown_request_type::forceful);
-            notiry_expiration_time_over_ = true;
+            notify_expiration_time_over_ = true;
         }
     }
     return false;
