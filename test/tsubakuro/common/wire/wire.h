@@ -384,7 +384,6 @@ public:
     message_header peep(const char* base) {
         while (true) {
             bool termination_requested = termination_requested_.load();
-            bool onetime_notification = onetime_notification_.load();
             std::atomic_thread_fence(std::memory_order_acq_rel);
             if(stored() >= message_header::size) {
                 copy_header(base);
@@ -394,7 +393,8 @@ public:
                 termination_requested_.store(false);
                 return {message_header::terminate_request, 0};
             }
-            if (onetime_notification) {
+            // consume the notification, so that it wakes up the worker only once (keep in sync with the server side)
+            if (onetime_notification_.exchange(false)) {
                 throw std::runtime_error("received shutdown request from outside the communication partner");
             }
             boost::interprocess::scoped_lock lock(m_mutex_);
