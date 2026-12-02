@@ -98,7 +98,7 @@ void ipc_worker::run() {  // NOLINT(readability-function-cognitive-complexity)
             }
             case tateyama::framework::service_id_routing:
             {
-                auto response = std::make_shared<ipc_response>(*wire_, hdr.get_idx(), [this, index](){remove_reqres(index);}, conf_, std::this_thread::get_id());
+                auto response = std::make_shared<ipc_response>(*wire_, hdr.get_idx(), [this, index](){on_response_completed(index);}, conf_, std::this_thread::get_id());
                 if (!register_reqres(index,
                                     std::dynamic_pointer_cast<tateyama::endpoint::common::request>(request),
                                     std::dynamic_pointer_cast<tateyama::endpoint::common::response>(response))) {
@@ -123,7 +123,7 @@ void ipc_worker::run() {  // NOLINT(readability-function-cognitive-complexity)
             }
             default:
             {
-                auto response = std::make_shared<ipc_response>(*wire_, hdr.get_idx(), [this, index](){remove_reqres(index);}, conf_, std::this_thread::get_id());
+                auto response = std::make_shared<ipc_response>(*wire_, hdr.get_idx(), [this, index](){on_response_completed(index);}, conf_, std::this_thread::get_id());
                 if (!check_shutdown_request()) {
                     if (!register_reqres(index,
                                          std::dynamic_pointer_cast<tateyama::endpoint::common::request>(request),
@@ -182,6 +182,15 @@ bool ipc_worker::handle_peep_exception() {
         }
     }
     return false;
+}
+
+void ipc_worker::on_response_completed(std::size_t index) {
+    remove_reqres(index);
+    if (is_shutdown_requested()) {
+        // Wake up the worker waiting in peep(), so that it terminates as soon as the last ongoing request completes,
+        // instead of noticing it at the next timeout of peep().
+        wire_->get_request_wire()->notify();
+    }
 }
 
 }

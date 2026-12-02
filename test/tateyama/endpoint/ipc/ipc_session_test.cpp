@@ -329,6 +329,51 @@ TEST_F(ipc_session_test, graceful_shutdown_after_request) {
     EXPECT_TRUE(worker_->is_terminated());
 }
 
+static std::chrono::nanoseconds process_cpu_time() {
+    struct timespec ts{};
+    ::clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &ts);
+    return std::chrono::seconds{ts.tv_sec} + std::chrono::nanoseconds{ts.tv_nsec};
+}
+
+// While waiting for the completion of an ongoing request after a shutdown request,
+// the worker must not busy-loop, and must terminate soon after the request completes.
+TEST_F(ipc_session_test, graceful_shutdown_waits_without_busy_loop) {
+    // client part (send request)
+    client_->send(service_id_of_session_service, std::string(request_test_message));
+    service_.wait_request_arrival();
+
+    // shutdown request from outside the communication partner (e.g. tgctl shutdown), which notifies the worker
+    worker_->terminate(tateyama::session::shutdown_request_type::graceful);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));  // let the worker notice the shutdown request
+
+    // the worker waits for the ongoing request; it must not consume CPU meanwhile
+    auto cpu_before = process_cpu_time();
+    std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+    auto cpu_used = process_cpu_time() - cpu_before;
+    EXPECT_LT(cpu_used, std::chrono::milliseconds(200)) << "cpu time used while waiting: " << std::chrono::duration_cast<std::chrono::milliseconds>(cpu_used).count() << " ms";
+    EXPECT_FALSE(worker_->is_terminated());
+
+    // server part (complete the ongoing request)
+    service_.reply();
+    std::string res{};
+    tateyama::proto::framework::response::Header::PayloadType type{};
+    client_->receive(res, type);
+    EXPECT_EQ(type, tateyama::proto::framework::response::Header::SERVICE_RESULT);
+    service_.dispose_reqres();
+
+    // the worker must terminate soon, not at the next timeout of peep() (2 seconds after the shutdown request),
+    // which comes about 0.7 seconds after the reply in this test
+    bool terminated{};
+    for (int i = 0; i < 20; i++) {
+        if (worker_->is_terminated()) {
+            terminated = true;
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    EXPECT_TRUE(terminated);
+}
+
 TEST_F(ipc_session_test, graceful_shutdown_before_request) {
     // shutdown request
     std::shared_ptr<tateyama::session::session_context> session_context{};
