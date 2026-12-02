@@ -32,7 +32,7 @@ void ipc_worker::run() {  // NOLINT(readability-function-cognitive-complexity)
             hdr = request_wire_container_->peep();
         } catch (std::exception &ex) {
             if (handle_peep_exception()) {
-                break;
+                return;
             }
             continue;
         }
