@@ -30,17 +30,8 @@ public:
     ipc_worker(tateyama::framework::routing_service& service,
                const tateyama::endpoint::common::configuration& conf,
                std::size_t session_id,
-               std::unique_ptr<server_wire_container_impl> wire) :
-        worker_common(conf, session_id, ""),
-            service_(service),
-            wire_(std::move(wire)),
-            request_wire_container_(dynamic_cast<server_wire_container_impl::wire_container_impl*>(wire_->get_request_wire())),
-            conf_(conf) {
-    }
-    void delete_hook() {
-        shutdown_complete();
-        wire_->get_response_wire().notify_shutdown();
-    }
+               std::unique_ptr<server_wire_container_impl> wire);
+    void delete_hook();
     void run();
     bool terminate(tateyama::session::shutdown_request_type type);
 
@@ -51,15 +42,9 @@ private:
     const tateyama::endpoint::common::configuration& conf_;
     bool notify_expiration_time_over_{};
 
-    void resultset_force_close() override {
-        wire_->get_garbage_collector()->force_close();
-    }
+    void resultset_force_close() override;
 
-    bool has_incomplete_resultset() override {
-        auto* gc = wire_->get_garbage_collector();
-        gc->dump();
-        return !gc->empty();
-    }
+    bool has_incomplete_resultset() override;
 
     bool handle_peep_exception();
     void on_response_completed(std::size_t index);

@@ -217,3 +217,24 @@ tateyama::status stream_writer::commit() {
 }
 
 }
+
+namespace tateyama::endpoint::stream {
+
+stream_writer::stream_writer(stream_socket& stream, std::uint16_t slot, unsigned char writer_id)
+    : stream_(stream), slot_(slot), writer_id_(writer_id) {}
+
+stream_data_channel::stream_data_channel(stream_socket& stream, unsigned int slot)
+    : stream_(stream), slot_(slot) {}
+
+unsigned int stream_data_channel::get_slot() const { return slot_; }
+
+stream_response::stream_response(stream_socket& stream,
+                std::uint16_t index,
+                std::function<void(void)> clean_up,
+                const tateyama::endpoint::common::configuration& conf)
+    : tateyama::endpoint::common::response(index, conf),
+      stream_(stream),
+      clean_up_(std::move(clean_up)) {
+}
+
+}  // namespace tateyama::endpoint::stream

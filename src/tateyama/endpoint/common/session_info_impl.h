@@ -29,30 +29,23 @@ class worker_common;
  */
 class session_info_impl : public tateyama::api::server::session_info {
 public:
-    session_info_impl(std::size_t id, std::string_view con_type, std::string_view con_info, const tateyama::endpoint::common::administrators& administrators)
-        : id_(id), connection_type_name_(con_type), connection_information_(con_info), administrators_(administrators) {
-    }
+    session_info_impl(std::size_t id, std::string_view con_type, std::string_view con_info, const tateyama::endpoint::common::administrators& administrators);
 
-    [[nodiscard]] id_type id() const noexcept override { return id_; }
+    [[nodiscard]] id_type id() const noexcept override;
 
-    [[nodiscard]] std::string_view label() const noexcept override { return connection_label_; }
+    [[nodiscard]] std::string_view label() const noexcept override;
 
-    [[nodiscard]] std::string_view application_name() const noexcept override { return application_name_; }
+    [[nodiscard]] std::string_view application_name() const noexcept override;
 
-    [[nodiscard]] time_type start_at() const noexcept override { return start_at_; }
+    [[nodiscard]] time_type start_at() const noexcept override;
 
-    [[nodiscard]] std::string_view connection_type_name() const noexcept override { return connection_type_name_; }
+    [[nodiscard]] std::string_view connection_type_name() const noexcept override;
 
-    [[nodiscard]] std::string_view connection_information() const noexcept override { return connection_information_; }
+    [[nodiscard]] std::string_view connection_information() const noexcept override;
 
-    [[nodiscard]] std::optional<std::string_view> username() const noexcept override { return user_name_opt_; }
+    [[nodiscard]] std::optional<std::string_view> username() const noexcept override;
 
-    [[nodiscard]] tateyama::api::server::user_type user_type() const noexcept override {
-        if (user_name_opt_) {
-            return administrators_.is_administrator(user_name_opt_.value()) ? tateyama::api::server::user_type::administrator : tateyama::api::server::user_type::standard;
-        }
-        return tateyama::api::server::user_type::administrator;
-    }
+    [[nodiscard]] tateyama::api::server::user_type user_type() const noexcept override;
 
 private:
     // server internal info.
@@ -75,19 +68,10 @@ private:
     std::optional<std::string_view> user_name_opt_{std::nullopt};
 
 protected:
-    void label(std::string_view str) {
-        connection_label_ = str;
-    }
-    void application_name(std::string_view name) {
-        application_name_ = name;
-    }
-    void connection_information(std::string_view info) {
-        connection_information_ = info;
-    }
-    void user_name(const std::string& name) {
-        user_name_ = name;
-        user_name_opt_ = user_name_;
-    }
+    void label(std::string_view str);
+    void application_name(std::string_view name);
+    void connection_information(std::string_view info);
+    void user_name(const std::string& name);
 
     friend class worker_common;
 };

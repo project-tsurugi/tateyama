@@ -228,3 +228,53 @@ bool stream_worker::terminate(tateyama::session::shutdown_request_type type) {
 }
 
 }
+
+namespace tateyama::endpoint::stream::bootstrap {
+
+stream_worker::stream_worker(tateyama::framework::routing_service& service,
+              const tateyama::endpoint::common::configuration& conf,
+              std::size_t session_id,
+              std::unique_ptr<stream_socket> stream,
+              const bool decline)
+    : worker_common(conf, session_id, stream->connection_info()),
+      service_(service),
+      session_stream_(std::move(stream)),
+      conf_(conf),
+      decline_(decline) {
+}
+
+void stream_worker::notify_of_decline(tateyama::proto::endpoint::request::Request& rq, tateyama::api::server::response* response) {
+    switch (rq.command_case()) {
+    case tateyama::proto::endpoint::request::Request::kEncryptionKey:
+    {
+        tateyama::proto::endpoint::response::EncryptionKey rp{};
+        auto re = rp.mutable_error();
+        re->set_message("requests for session connections exceeded the maximum number of sessions");
+        re->set_code(tateyama::proto::diagnostics::Code::RESOURCE_LIMIT_REACHED);
+        response->body(rp.SerializeAsString());
+        rp.clear_error();
+        return;
+    }
+    case tateyama::proto::endpoint::request::Request::kHandshake:
+    {
+        tateyama::proto::endpoint::response::Handshake rp{};
+        auto re = rp.mutable_error();
+        re->set_message("requests for session connections exceeded the maximum number of sessions");
+        re->set_code(tateyama::proto::diagnostics::Code::RESOURCE_LIMIT_REACHED);
+        response->body(rp.SerializeAsString());
+        rp.clear_error();
+        return;
+    }
+    default:
+        notify_client(response, tateyama::proto::diagnostics::Code::INVALID_REQUEST, "invalid request for handshake phase");
+    }
+}
+
+void stream_worker::resultset_force_close() {
+}
+
+bool stream_worker::has_incomplete_resultset() {
+    return false;
+}
+
+}  // namespace tateyama::endpoint::stream::bootstrap

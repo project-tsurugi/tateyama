@@ -33,12 +33,7 @@ public:
                             std::string& payload,
                             tateyama::endpoint::common::resources& resources,
                             std::size_t local_id,
-                            const tateyama::endpoint::common::configuration& conf)
-        : tateyama::endpoint::common::request(resources, local_id, conf), session_socket_(session_socket) {
-        endpoint::common::parse_result res{};
-        parse_framework_header(payload, res);
-        payload_ = res.payload_;
-    }
+                            const tateyama::endpoint::common::configuration& conf);
 
     [[nodiscard]] std::string_view payload() const override;
 

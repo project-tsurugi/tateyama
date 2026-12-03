@@ -19,3 +19,57 @@ namespace tateyama::framework {
 
 }
 
+namespace tateyama::framework {
+
+ipc_endpoint::~ipc_endpoint() {
+    VLOG(log_info) << "/:tateyama:lifecycle:component:<dtor> " << component_label;
+}
+
+bool ipc_endpoint::setup(environment& env) {
+    try {
+        // create listener object
+        listener_ = std::make_shared<tateyama::endpoint::ipc::bootstrap::ipc_listener>(env);
+        return true;
+    } catch (std::runtime_error &err) {
+        LOG_LP(ERROR) << "cannot launch tsurugidb as " << err.what();
+        return false;
+    } catch (std::exception &ex) {
+        LOG_LP(ERROR) << "cannot launch tsurugidb as " << ex.what();
+        return false;
+    }
+}
+
+bool ipc_endpoint::start(environment& env) {
+    listener_thread_ = std::thread(std::ref(*listener_));
+    listener_->arrive_and_wait();
+    if (auto request_service = env.service_repository().find<tateyama::request::service::bridge>(); request_service) {
+        request_service->register_endpoint_listener(listener_);
+    }
+    if (auto diagnostic_resource = env.resource_repository().find<tateyama::diagnostic::resource::diagnostic_resource>(); diagnostic_resource) {
+        diagnostic_resource->add_print_callback("tateyama_ipc_endpoint", [this](std::ostream& os) {
+            listener_->print_diagnostic(os);
+        });
+    }
+    return true;
+}
+
+bool ipc_endpoint::shutdown(environment& env) {
+    // For clean up, shutdown can be called multiple times with/without setup()/start().
+    if(listener_thread_.joinable()) {
+        if(listener_) {
+            listener_->terminate();
+        }
+        listener_thread_.join();
+    }
+    listener_.reset();
+    if (auto diagnostic_resource = env.resource_repository().find<tateyama::diagnostic::resource::diagnostic_resource>(); diagnostic_resource) {
+        diagnostic_resource->remove_print_callback("tateyama_ipc_endpoint");
+    }
+    return true;
+}
+
+std::string_view ipc_endpoint::label() const noexcept {
+    return component_label;
+}
+
+}  // namespace tateyama::framework

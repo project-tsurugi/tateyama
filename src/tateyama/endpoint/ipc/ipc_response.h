@@ -43,7 +43,7 @@ class alignas(64) ipc_writer : public tateyama::api::server::writer {
     friend ipc_data_channel;
 
 public:
-    explicit ipc_writer(server_wire_container::unq_p_resultset_wire_conteiner wire) : resultset_wire_(std::move(wire)) {}
+    explicit ipc_writer(server_wire_container::unq_p_resultset_wire_conteiner wire);
 
     tateyama::status write(char const* data, std::size_t length) override;
     tateyama::status commit() override;
@@ -62,12 +62,8 @@ class alignas(64) ipc_data_channel : public tateyama::api::server::data_channel 
     friend ipc_response;
 
 public:
-    explicit ipc_data_channel(server_wire_container::unq_p_resultset_wires_conteiner resultset_wires, garbage_collector& gc)
-        : resultset_wires_(std::move(resultset_wires)), garbage_collector_(gc) {
-    }
-    ~ipc_data_channel() override {
-        shutdown(false);
-    }
+    explicit ipc_data_channel(server_wire_container::unq_p_resultset_wires_conteiner resultset_wires, garbage_collector& gc);
+    ~ipc_data_channel() override;
 
     ipc_data_channel(ipc_data_channel const&) = delete;
     ipc_data_channel(ipc_data_channel&&) = delete;
@@ -102,16 +98,8 @@ public:
                std::size_t index,
                std::function<void(void)> clean_up,
                const tateyama::endpoint::common::configuration& conf,
-               std::thread::id worker) :
-        tateyama::endpoint::common::response(index, conf),
-        server_wire_(server_wire),
-        garbage_collector_(*server_wire_.get_garbage_collector()),
-        clean_up_(std::move(clean_up)),
-        worker_(worker) {
-    }
-    ~ipc_response() override {
-        data_channel_.reset();
-    }
+               std::thread::id worker);
+    ~ipc_response() override;
 
     /**
      * @brief Copy and move constructers are delete.

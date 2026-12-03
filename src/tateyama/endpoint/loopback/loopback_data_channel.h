@@ -26,20 +26,14 @@ namespace tateyama::endpoint::loopback {
 
 class loopback_data_channel: public tateyama::api::server::data_channel {
 public:
-    explicit loopback_data_channel(std::string_view name) :
-            name_(name) {
-    }
-    [[nodiscard]] std::string const& name() const noexcept {
-        return name_;
-    }
+    explicit loopback_data_channel(std::string_view name);
+    [[nodiscard]] std::string const& name() const noexcept;
 
     tateyama::status acquire(std::shared_ptr<tateyama::api::server::writer> &writer) override;
     tateyama::status release(tateyama::api::server::writer &writer) override;
 
     // just for unit test
-    [[nodiscard]] std::vector<std::string> const& committed_data() const noexcept {
-        return committed_data_list_;
-    }
+    [[nodiscard]] std::vector<std::string> const& committed_data() const noexcept;
 
     [[nodiscard]] std::vector<std::string> release_committed_data() noexcept;
 private:

@@ -39,8 +39,7 @@ class alignas(64) stream_writer : public tateyama::api::server::writer {
     friend stream_data_channel;
 
 public:
-    explicit stream_writer(stream_socket& stream, std::uint16_t slot, unsigned char writer_id)
-        : stream_(stream), slot_(slot), writer_id_(writer_id) {}
+    explicit stream_writer(stream_socket& stream, std::uint16_t slot, unsigned char writer_id);
     tateyama::status write(char const* data, std::size_t length) override;
     tateyama::status commit() override;
 
@@ -66,11 +65,10 @@ class alignas(64) stream_data_channel : public tateyama::api::server::data_chann
 
 public:
     stream_data_channel() = delete;
-    explicit stream_data_channel(stream_socket& stream, unsigned int slot)
-        : stream_(stream), slot_(slot) {}
+    explicit stream_data_channel(stream_socket& stream, unsigned int slot);
     tateyama::status acquire(std::shared_ptr<tateyama::api::server::writer>& wrt) override;
     tateyama::status release(tateyama::api::server::writer& wrt) override;
-    [[nodiscard]] unsigned int get_slot() const { return slot_; }
+    [[nodiscard]] unsigned int get_slot() const;
 
 private:
     stream_socket& stream_;
@@ -92,11 +90,7 @@ public:
     stream_response(stream_socket& stream,
                     std::uint16_t index,
                     std::function<void(void)> clean_up,
-                    const tateyama::endpoint::common::configuration& conf) :
-        tateyama::endpoint::common::response(index, conf),
-        stream_(stream),
-        clean_up_(std::move(clean_up)) {
-    }
+                    const tateyama::endpoint::common::configuration& conf);
 
     tateyama::status body(std::string_view body) override;
     tateyama::status body_head(std::string_view body_head) override;

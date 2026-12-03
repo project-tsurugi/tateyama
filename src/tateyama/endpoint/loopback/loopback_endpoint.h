@@ -39,31 +39,22 @@ public:
     /**
      * @see tateyama::framework::component::setup()
      */
-    bool setup(tateyama::framework::environment &env) override {
-        service_ = env.service_repository().find<tateyama::framework::routing_service>();
-        return service_ != nullptr;
-    }
+    bool setup(tateyama::framework::environment &env) override;
 
     /**
      * @see tateyama::framework::component::start()
      */
-    bool start(tateyama::framework::environment&) override {
-        return true;
-    }
+    bool start(tateyama::framework::environment&) override;
 
     /**
      * @see tateyama::framework::component::label()
      */
-    [[nodiscard]] std::string_view label() const noexcept override {
-        return component_label;
-    }
+    [[nodiscard]] std::string_view label() const noexcept override;
 
     /**
      * @see tateyama::framework::component::shutdown()
      */
-    bool shutdown(tateyama::framework::environment&) override {
-        return true;
-    }
+    bool shutdown(tateyama::framework::environment&) override;
 
     /**
      * @brief handle request by loopback endpoint and receive a response

@@ -34,55 +34,21 @@ namespace tateyama::endpoint::common {
  */
 class response : public tateyama::api::server::response {
 public:
-    response(std::size_t index, const configuration& conf) : index_(index), conf_(conf) {
-    }
+    response(std::size_t index, const configuration& conf);
 
-    void session_id(std::size_t id) override {
-        session_id_ = id;
-    }
+    void session_id(std::size_t id) override;
 
-    [[nodiscard]] bool check_cancel() const override {
-        return cancel_;
-    }
+    [[nodiscard]] bool check_cancel() const override;
 
-    tateyama::status add_blob(std::unique_ptr<tateyama::api::server::blob_info> blob) override {
-        if (!conf_.allow_blob_privileged_) {
-            return tateyama::status::operation_denied;
-        }
-        try {
-            blobs_.emplace(std::move(blob));
-            return tateyama::status::ok;
-        } catch (std::exception &ex) {
-            return tateyama::status::unknown;
-        }
-    }
+    tateyama::status add_blob(std::unique_ptr<tateyama::api::server::blob_info> blob) override;
 
-    void cancel() noexcept {
-        VLOG_LP(log_trace) << "set cancel flag for session " << session_id_;
-        cancel_ = true;
-    }
+    void cancel() noexcept;
 
-    [[nodiscard]] bool is_completed() noexcept {
-        return completed_ && !data_channel_;
-    }
+    [[nodiscard]] bool is_completed() noexcept;
 
-    void set_completed() noexcept {
-        completed_ = true;
-    }
+    void set_completed() noexcept;
 
-    [[nodiscard]] constexpr inline std::string_view state_label() noexcept {
-        using namespace std::string_view_literals;
-
-        switch (state_) {
-        case state::no_data_channel: return "data channel is not used"sv;
-        case state::to_be_used: return "data channel is to be used"sv;
-        case state::acquired: return "data channel is acquired"sv;
-        case state::released: return "data channel is released"sv;
-        case state::acquire_failed: return "acqure_channel failed"sv;
-        case state::release_failed: return "release_channel failed"sv;
-        }
-        std::abort();
-    }
+    [[nodiscard]] std::string_view state_label() noexcept;
 
 protected:
     enum class state : std::uint32_t {
@@ -127,9 +93,7 @@ protected:
 
     std::set<std::unique_ptr<tateyama::api::server::blob_info>, pointer_comp<tateyama::api::server::blob_info>> blobs_{};  // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes,misc-non-private-member-variables-in-classes)
 
-    void set_state(state s) {
-        state_ = s;
-    }
+    void set_state(state s);
 
 private:
     const configuration& conf_;

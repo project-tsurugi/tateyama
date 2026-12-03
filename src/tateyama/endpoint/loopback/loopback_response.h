@@ -30,48 +30,30 @@ public:
     /**
      * @see tateyama::server::response::session_id()
      */
-    void session_id(std::size_t id) override {
-        session_id_ = id;
-    }
+    void session_id(std::size_t id) override;
 
-    [[nodiscard]] std::size_t session_id() const noexcept {
-        return session_id_;
-    }
+    [[nodiscard]] std::size_t session_id() const noexcept;
 
     /**
      * @see tateyama::server::response::body_head()
      */
-    tateyama::status body_head(std::string_view body_head) override {
-        body_head_ = body_head;
-        return tateyama::status::ok;
-    }
+    tateyama::status body_head(std::string_view body_head) override;
 
-    [[nodiscard]] std::string_view body_head() const noexcept {
-        return body_head_;
-    }
+    [[nodiscard]] std::string_view body_head() const noexcept;
 
     /**
      * @see tateyama::server::response::body()
      */
-    tateyama::status body(std::string_view body) override {
-        body_ = body;
-        return tateyama::status::ok;
-    }
+    tateyama::status body(std::string_view body) override;
 
-    [[nodiscard]] std::string_view body() const noexcept {
-        return body_;
-    }
+    [[nodiscard]] std::string_view body() const noexcept;
 
     /**
      * @see tateyama::server::response::error()
      */
-    void error(proto::diagnostics::Record const& record) override {
-        error_rec_ = record;
-    }
+    void error(proto::diagnostics::Record const& record) override;
 
-    [[nodiscard]] proto::diagnostics::Record const& error() const noexcept {
-        return error_rec_;
-    }
+    [[nodiscard]] proto::diagnostics::Record const& error() const noexcept;
 
     /**
      * @see tateyama::server::response::acquire_channel()
@@ -87,21 +69,15 @@ public:
     /**
      * @see tateyama::server::response::check_cancel()
      */
-    [[nodiscard]] bool check_cancel() const override {
-        return false;
-    }
+    [[nodiscard]] bool check_cancel() const override;
 
     /**
      * @see tateyama::server::response::add_blob()
      */
-    tateyama::status add_blob([[maybe_unused]] std::unique_ptr<tateyama::api::server::blob_info> blob) override {
-        return tateyama::status::ok;
-    }
+    tateyama::status add_blob([[maybe_unused]] std::unique_ptr<tateyama::api::server::blob_info> blob) override;
 
     // just for unit test
-    [[nodiscard]] std::map<std::string, std::vector<std::string>, std::less<>> const& all_committed_data() const noexcept {
-        return committed_data_map_;
-    }
+    [[nodiscard]] std::map<std::string, std::vector<std::string>, std::less<>> const& all_committed_data() const noexcept;
 
     /**
      * retrieve all committed data of all channels

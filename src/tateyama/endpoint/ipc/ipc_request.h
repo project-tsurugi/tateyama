@@ -37,28 +37,7 @@ public:
                 tateyama::common::wire::message_header& header,
                 tateyama::endpoint::common::resources& recources,
                 std::size_t local_id,
-                const tateyama::endpoint::common::configuration& conf) :
-        tateyama::endpoint::common::request(recources, local_id, conf),
-        server_wire_(server_wire),
-        length_(header.get_length()),
-        index_(header.get_idx()) {
-
-        std::string_view message{};
-        auto *request_wire = server_wire_.get_request_wire();
-
-        if (length_ <= SPO_SIZE) {
-            request_wire->read(spo_.data());
-            message = std::string_view(spo_.data(), length_);
-        } else {
-            long_payload_.resize(length_);
-            request_wire->read(long_payload_.data());
-            message = std::string_view(long_payload_.data(), length_);
-        }
-        endpoint::common::parse_result res{};
-        parse_framework_header(message, res);
-        payload_ = res.payload_;
-        request_wire->dispose();
-    }
+                const tateyama::endpoint::common::configuration& conf);
 
     ipc_request() = delete;
 

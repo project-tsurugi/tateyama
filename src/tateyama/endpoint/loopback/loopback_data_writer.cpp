@@ -41,3 +41,11 @@ std::vector<std::string> loopback_data_writer::release_committed_data() noexcept
 }
 
 } // namespace tateyama::endpoint::loopback
+
+namespace tateyama::endpoint::loopback {
+
+std::vector<std::string> const& loopback_data_writer::committed_data() const noexcept {
+    return committed_data_list_;
+}
+
+}  // namespace tateyama::endpoint::loopback

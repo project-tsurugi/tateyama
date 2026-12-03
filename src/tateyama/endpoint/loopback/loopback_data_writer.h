@@ -31,9 +31,7 @@ public:
     tateyama::status commit() override;
 
     // just for unit test
-    [[nodiscard]] std::vector<std::string> const& committed_data() const noexcept {
-        return committed_data_list_;
-    }
+    [[nodiscard]] std::vector<std::string> const& committed_data() const noexcept;
 
     [[nodiscard]] std::vector<std::string> release_committed_data() noexcept;
 private:

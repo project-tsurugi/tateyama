@@ -35,11 +35,7 @@ using namespace std::literals::string_literals;
  */
 class stream_metrics {
   public:
-    explicit stream_metrics(tateyama::framework::environment& env)
-        : metrics_store_(env.resource_repository().find<::tateyama::metrics::resource::bridge>()->metrics_store()),
-          session_count_(metrics_store_.register_item(session_count_metadata_))
-    {
-    }
+    explicit stream_metrics(tateyama::framework::environment& env);
 
   private:
     tateyama::metrics::metrics_store& metrics_store_;
@@ -56,14 +52,8 @@ class stream_metrics {
 
     std::atomic_long count_{0};
 
-    void increase() noexcept {
-        count_++;
-        session_count_ = static_cast<double>(count_.load());
-    }
-    void decrease() noexcept {
-        count_--;
-        session_count_ = static_cast<double>(count_.load());
-    }
+    void increase() noexcept;
+    void decrease() noexcept;
 
     friend class tateyama::endpoint::stream::bootstrap::stream_listener;
 };
