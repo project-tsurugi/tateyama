@@ -59,10 +59,9 @@ public:
     /**
      * @brief Construct a new object.
      * @details Reads the stream_endpoint and session sections of the configuration and creates
-     * the connection_socket listening on the configured port. The process exits if the
-     * stream_endpoint section, port or threads is missing.
+     * the connection_socket listening on the configured port.
      * @param env the environment
-     * @throws std::runtime_error if other required configuration entries are missing or the socket cannot be bound
+     * @throws std::runtime_error if required configuration entries are missing or the socket cannot be bound
      */
     explicit stream_listener(tateyama::framework::environment& env);
 
