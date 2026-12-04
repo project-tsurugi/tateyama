@@ -32,9 +32,28 @@ namespace tateyama::endpoint::common {
  */
 class administrators {
   public:
+    /**
+     * @brief create a new object from the authentication section of the configuration
+     * @details if authentication.enabled is false, or cfg is nullptr, every user is treated as an administrator;
+     * otherwise the comma separated names in authentication.administrators are registered.
+     * @param cfg the configuration
+     * @throws std::runtime_error if authentication.enabled is not found, or authentication is enabled
+     * and authentication.administrators is not found or empty
+     */
     explicit administrators(const std::shared_ptr<api::configuration::whole>& cfg);
+    /**
+     * @brief create a new object from a list of administrator names
+     * @param names comma separated administrator names (each name is trimmed), or "*" to treat every user as an administrator
+     * @throws std::runtime_error if names is empty
+     */
     explicit administrators(const std::string& names);
 
+    /**
+     * @brief returns whether the given user is an administrator
+     * @param name the user name
+     * @return true if name is registered as an administrator, or if every user is treated as an administrator ("*"),
+     * false otherwise
+     */
     [[nodiscard]] bool is_administrator(std::string_view name) const noexcept;
 
   private:

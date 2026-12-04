@@ -27,12 +27,37 @@ namespace tateyama::endpoint::ipc::bootstrap {
 
 class alignas(64) ipc_worker : public tateyama::endpoint::common::worker_common {
 public:
+    /**
+     * @brief Create a worker object that serves an IPC session.
+     * @param service the routing service to which requests are passed
+     * @param conf the endpoint configuration
+     * @param session_id the session id
+     * @param wire the server wire container of the session
+     */
     ipc_worker(tateyama::framework::routing_service& service,
                const tateyama::endpoint::common::configuration& conf,
                std::size_t session_id,
                std::unique_ptr<server_wire_container_impl> wire);
+
+    /**
+     * @brief Mark the shutdown of this worker completed and notify the response wire of the shutdown.
+     */
     void delete_hook();
+
+    /**
+     * @brief Process the requests of the session until the session ends.
+     * @details Performs the handshake first, then receives requests and passes them to the endpoint
+     * broker or the routing service. Returns when a disconnection or a shutdown is requested and completed,
+     * or when an error occurs.
+     */
     void run();
+
+    /**
+     * @brief Request shutdown of the session from outside the communication partner.
+     * @details Also wakes up the worker waiting for a request.
+     * @param type the type of the shutdown request
+     * @return the result of request_shutdown() of worker_common
+     */
     bool terminate(tateyama::session::shutdown_request_type type);
 
 private:

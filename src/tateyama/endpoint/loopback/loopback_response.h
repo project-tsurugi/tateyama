@@ -32,6 +32,10 @@ public:
      */
     void session_id(std::size_t id) override;
 
+    /**
+     * @brief accessor to the session identifier set to this response
+     * @return the session identifier
+     */
     [[nodiscard]] std::size_t session_id() const noexcept;
 
     /**
@@ -39,6 +43,10 @@ public:
      */
     tateyama::status body_head(std::string_view body_head) override;
 
+    /**
+     * @brief accessor to the body head set to this response
+     * @return the view to the body head
+     */
     [[nodiscard]] std::string_view body_head() const noexcept;
 
     /**
@@ -46,6 +54,10 @@ public:
      */
     tateyama::status body(std::string_view body) override;
 
+    /**
+     * @brief accessor to the body set to this response
+     * @return the view to the body
+     */
     [[nodiscard]] std::string_view body() const noexcept;
 
     /**
@@ -53,6 +65,10 @@ public:
      */
     void error(proto::diagnostics::Record const& record) override;
 
+    /**
+     * @brief accessor to the error record set to this response
+     * @return the error record
+     */
     [[nodiscard]] proto::diagnostics::Record const& error() const noexcept;
 
     /**
@@ -77,6 +93,10 @@ public:
     tateyama::status add_blob([[maybe_unused]] std::unique_ptr<tateyama::api::server::blob_info> blob) override;
 
     // just for unit test
+    /**
+     * @brief accessor to the committed data of all released channels
+     * @return the map from channel name to the list of committed data
+     */
     [[nodiscard]] std::map<std::string, std::vector<std::string>, std::less<>> const& all_committed_data() const noexcept;
 
     /**

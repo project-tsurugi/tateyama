@@ -56,8 +56,19 @@ class stream_listener : public tateyama::endpoint::common::listener_common {
     static constexpr std::size_t connection_socket_timeout = 1000;
 
 public:
+    /**
+     * @brief Construct a new object.
+     * @details Reads the stream_endpoint and session sections of the configuration and creates
+     * the connection_socket listening on the configured port. The process exits if the
+     * stream_endpoint section, port or threads is missing.
+     * @param env the environment
+     * @throws std::runtime_error if other required configuration entries are missing or the socket cannot be bound
+     */
     explicit stream_listener(tateyama::framework::environment& env);
 
+    /**
+     * @brief Destruct the object, closing the listening socket.
+     */
     ~stream_listener() override;
 
     stream_listener(stream_listener const& other) = delete;
@@ -65,14 +76,34 @@ public:
     stream_listener(stream_listener&& other) noexcept = delete;
     stream_listener& operator=(stream_listener&& other) noexcept = delete;
 
+    /**
+     * @brief Body of the listener thread.
+     * @details Accepts connections and starts a stream_worker thread for each of them until
+     * termination is requested. If all worker entries are in use, a worker that declines the session
+     * is started instead. On termination, requests the workers to terminate and waits for them.
+     */
     void operator()() override;
 
+    /**
+     * @brief Wait on the startup barrier shared with the listener thread.
+     */
     void arrive_and_wait() override;
 
+    /**
+     * @brief Request the listener thread to terminate.
+     */
     void terminate() override;
 
+    /**
+     * @brief Print diagnostics of the live sessions and the connection status.
+     * @param os the output stream
+     */
     void print_diagnostic(std::ostream& os) override;
 
+    /**
+     * @brief Apply the callback function to the ongoing requests of the workers not terminated.
+     * @param func the callback function that receives session_id and request
+     */
     void foreach_request(const callback& func) override;
 
 private:

@@ -38,7 +38,16 @@ class ipc_metrics {
     // for session_count
     class session_count_aggregator : public tateyama::metrics::metrics_aggregator {
     public:
+        /**
+         * @brief Add the value of a metrics item to the sum.
+         * @param value the value of the metrics item
+         */
         void add(tateyama::metrics::metrics_metadata const&, double value) override;
+
+        /**
+         * @brief Returns the number of active sessions.
+         * @return the sum of the added values minus 1
+         */
         result_type aggregate() override;
       private:
         double value_{};
@@ -46,9 +55,25 @@ class ipc_metrics {
     // for ipc_memory
     class ipc_memory_aggregator : public tateyama::metrics::metrics_aggregator {
     public:
+        /**
+         * @brief Create an aggregator of the buffer size allocated for IPC sessions.
+         * @param fixed the memory size allocated regardless of the number of sessions
+         * @param proportional the memory size allocated per session
+         */
         ipc_memory_aggregator(std::size_t fixed, std::size_t proportional);
         ipc_memory_aggregator() = delete;
+
+        /**
+         * @brief Set the number of IPC sessions.
+         * @param value the number of IPC sessions, which replaces the value previously added
+         */
         void add(tateyama::metrics::metrics_metadata const&, double value) override;
+
+        /**
+         * @brief Returns the buffer size allocated for all IPC sessions.
+         * @return fixed + (number of sessions) * proportional, where the number of sessions is
+         * decreased by 1 if tateyama::metrics::service::ipc_correction is true
+         */
         result_type aggregate() override;
       private:
         double fixed_;
@@ -57,6 +82,12 @@ class ipc_metrics {
     };
 
   public:
+    /**
+     * @brief Create an ipc_metrics object.
+     * @details Registers the ipc_session_count metrics item and the session_count aggregation
+     * to the metrics store found in the resource repository of the environment.
+     * @param env the environment
+     */
     explicit ipc_metrics(tateyama::framework::environment& env);
 
   private:

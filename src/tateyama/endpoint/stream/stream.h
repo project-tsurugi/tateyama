@@ -68,9 +68,27 @@ class stream_socket
 
     class recv_entry {
     public:
+        /**
+         * @brief Construct a new object holding a received message.
+         * @param info the message type
+         * @param slot the slot number of the message
+         * @param payload the payload of the message
+         */
         recv_entry(unsigned char info, std::uint16_t slot, std::string payload);
+        /**
+         * @brief Return the message type.
+         * @return the message type
+         */
         [[nodiscard]] unsigned char info() const;
+        /**
+         * @brief Return the slot number.
+         * @return the slot number
+         */
         [[nodiscard]] std::uint16_t slot() const;
+        /**
+         * @brief Return a copy of the payload.
+         * @return the payload
+         */
         [[nodiscard]] std::string payload() const;
     private:
         unsigned char info_;
@@ -112,7 +130,20 @@ public:
         illegal_message,
     };
 
+    /**
+     * @brief Construct a new object for an accepted connection.
+     * @details Sets TCP_NODELAY on the socket, allocates the initial slots,
+     * and increments the number of open sockets counted by the envelope.
+     * @param socket the file descriptor of the accepted socket
+     * @param info the connection information (address:port of the client)
+     * @param envelope the connection_socket that accepted this connection
+     */
     explicit stream_socket(int socket, std::string_view info, connection_socket* envelope);
+    /**
+     * @brief Destruct the object.
+     * @details Closes the socket, decrements the number of open sockets counted by the envelope,
+     * and notifies the envelope of the close.
+     */
     ~stream_socket();
 
     stream_socket(stream_socket const& other) = delete;
@@ -120,22 +151,82 @@ public:
     stream_socket(stream_socket&& other) noexcept = delete;
     stream_socket& operator=(stream_socket&& other) noexcept = delete;
 
+    /**
+     * @brief Wait for a request message from the client.
+     * @details Polls the socket with a timeout of TIMEOUT_MS. Result set bye-ok, alive check and
+     * session hello messages are handled internally and waiting continues.
+     * An unknown message type closes the socket.
+     * @param slot the slot number of the received message
+     * @param payload the payload of the received message
+     * @return the result of waiting (payload, timeout, socket_closed, termination_request or illegal_message)
+     * @throws std::runtime_error if poll() fails
+     */
     [[nodiscard]] await_result await(std::uint16_t& slot, std::string& payload);
 
+    /**
+     * @brief Send a session response message to the client.
+     * @details Nothing is sent if the session has already been closed by the client.
+     * @param slot the slot number of the response
+     * @param payload the response message
+     * @param body true to send it as RESPONSE_SESSION_PAYLOAD, false as RESPONSE_SESSION_BODYHEAD
+     */
     void send(std::uint16_t slot, std::string_view payload, bool body);
+    /**
+     * @brief Mark the slot as sending and send RESPONSE_RESULT_SET_HELLO to the client.
+     * @param slot the slot number of the result set
+     * @param name the name of the result set
+     */
     void send_result_set_hello(std::uint16_t slot, std::string_view name);
+    /**
+     * @brief Send RESPONSE_RESULT_SET_BYE to the client.
+     * @param slot the slot number of the result set
+     */
     void send_result_set_bye(std::uint16_t slot);
+    /**
+     * @brief Send RESPONSE_SESSION_BYE_OK to the client, even after the session has been closed.
+     */
     void send_session_bye_ok();
 
+    /**
+     * @brief Send a result set data message (RESPONSE_RESULT_SET_PAYLOAD) followed by a delimiter.
+     * @details If the slot is not sending, nothing is sent, except that if the client has closed
+     * the result set, a delimiter and RESPONSE_RESULT_SET_BYE are sent and the slot is marked finished.
+     * Nothing is sent if the session has already been closed. If payload is empty, only the delimiter is sent.
+     * @param slot the slot number of the result set
+     * @param writer the writer id
+     * @param payload the result set data
+     */
     void send(std::uint16_t slot, unsigned char writer, std::string_view payload);
+    /**
+     * @brief Send a RESPONSE_RESULT_SET_PAYLOAD message with zero length payload, used as a delimiter.
+     * @param slot the slot number of the result set
+     * @param writer the writer id
+     */
     void send_result_set_delimiter(std::uint16_t slot, unsigned char writer) const;
 
+    /**
+     * @brief Close the socket if it has not been closed yet.
+     */
     void close();
 
+    /**
+     * @brief Enlarge the number of slots so that the given index is available.
+     * @details Does nothing if the current number of slots is already larger than index.
+     * @param index the slot index that must be available
+     */
     void change_slot_size(std::size_t index);
 
+    /**
+     * @brief Return the connection information given at construction.
+     * @return the connection information (address:port of the client)
+     */
     [[nodiscard]] std::string_view connection_info() const;
 
+    /**
+     * @brief Return whether the result set of the slot is being sent.
+     * @param slot the slot number
+     * @return true if the slot is in sending status, false if the client has closed it or it has finished
+     */
     [[nodiscard]] bool is_sending(std::uint16_t slot) const;
 
 private:
@@ -176,9 +267,31 @@ public:
      * @brief Construct a new object.
      */
     connection_socket() = delete;
+    /**
+     * @brief Construct a new object listening on the given port.
+     * @details Creates a pipe for termination requests, and creates, binds and listens on a TCP socket.
+     * @param port the port number to listen on
+     * @param timeout the timeout of select() in accept() in milliseconds
+     * @param socket_limit the maximum number of open stream_sockets above which new connections are not accepted
+     * @throws std::runtime_error if the pipe cannot be created or bind() fails
+     */
     connection_socket(std::uint32_t port, std::size_t timeout, std::size_t socket_limit);
+    /**
+     * @brief Construct a new object listening on the given port with the default socket limit.
+     * @param port the port number to listen on
+     * @param timeout the timeout of select() in accept() in milliseconds
+     * @throws std::runtime_error if the pipe cannot be created or bind() fails
+     */
     connection_socket(std::uint32_t port, std::size_t timeout);
+    /**
+     * @brief Construct a new object listening on the given port with a 1000 ms timeout and the default socket limit.
+     * @param port the port number to listen on
+     * @throws std::runtime_error if the pipe cannot be created or bind() fails
+     */
     explicit connection_socket(std::uint32_t port);  // for tests
+    /**
+     * @brief Destruct the object.
+     */
     ~connection_socket() = default;
 
     /**
@@ -189,10 +302,24 @@ public:
     connection_socket& operator = (connection_socket const&) = delete;
     connection_socket& operator = (connection_socket&&) = delete;
 
+    /**
+     * @brief Wait for a connection request or a termination request.
+     * @details Blocks until a client connects or request_terminate() is called. While the number of
+     * open sockets reaches the limit, connection requests are not accepted.
+     * @param cleanup the function called at the start and at each select() timeout
+     * @return the stream_socket of the accepted connection, or nullptr if termination is requested
+     * @throws std::runtime_error if accept(), select() or reading the pipe fails
+     */
     std::unique_ptr<stream_socket> accept(const std::function<void(void)>& cleanup = [](){} );
 
+    /**
+     * @brief Request termination of accept() by writing to the pipe.
+     */
     void request_terminate();
 
+    /**
+     * @brief Close the listening socket.
+     */
     void close() const;
 
 private:

@@ -35,6 +35,10 @@ using namespace std::literals::string_literals;
  */
 class stream_metrics {
   public:
+    /**
+     * @brief Construct a new object, registering the session count metrics item in the metrics store.
+     * @param env the environment
+     */
     explicit stream_metrics(tateyama::framework::environment& env);
 
   private:

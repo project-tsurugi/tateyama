@@ -51,7 +51,19 @@ namespace tateyama::endpoint::common {
 
 class worker_common {
 public:
+    /**
+     * @brief create a new object
+     * @details sets up the session resources and session context, registers the session context to the session
+     * resource (if available), and initializes the expiration time.
+     * @param config the worker configuration
+     * @param session_id the session id
+     * @param conn_info the connection information
+     */
     worker_common(const configuration& config, std::size_t session_id, std::string_view conn_info);
+    /**
+     * @brief destruct the object, joining the worker thread if it is joinable
+     * @details logs the end of the session if the user has been authenticated.
+     */
     virtual ~worker_common();
 
     /**
@@ -62,10 +74,22 @@ public:
     worker_common& operator = (worker_common const&) = delete;
     worker_common& operator = (worker_common&&) = delete;
 
+    /**
+     * @brief run the given function in a new worker thread
+     * @param func the function to run
+     */
     void invoke(std::function<void(void)> func);
 
+    /**
+     * @brief returns whether the function started by invoke() has finished
+     * @return true if the worker thread has finished
+     */
     [[nodiscard]] bool is_terminated() const;
 
+    /**
+     * @brief returns whether the worker has no ongoing work
+     * @return true if all requests (responses and result sets) are completed and the worker thread has finished
+     */
     [[nodiscard]] bool is_quiet();
 
     /**

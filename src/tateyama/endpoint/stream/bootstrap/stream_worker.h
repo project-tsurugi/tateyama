@@ -27,13 +27,32 @@ namespace tateyama::endpoint::stream::bootstrap {
 
 class alignas(64) stream_worker : public tateyama::endpoint::common::worker_common {
  public:
+/**
+ * @brief Construct a new object.
+ * @param service the routing service
+ * @param conf the endpoint configuration
+ * @param session_id the session id
+ * @param stream the stream_socket of the session
+ * @param decline true if this worker declines the session because the number of sessions exceeds the limit
+ */
     stream_worker(tateyama::framework::routing_service& service,
                   const tateyama::endpoint::common::configuration& conf,
                   std::size_t session_id,
                   std::unique_ptr<stream_socket> stream,
                   bool decline);
 
+    /**
+     * @brief Process the session until it ends.
+     * @details Performs the handshake first (or, in the decline case, answers the handshake with an error
+     * and returns), then receives requests and dispatches them to the services until the session is
+     * shut down or the socket is closed. Closes the socket before returning.
+     */
     void run();
+    /**
+     * @brief Request shutdown of the session.
+     * @param type the shutdown request type
+     * @return true if the shutdown request state has been changed, false otherwise
+     */
     bool terminate(tateyama::session::shutdown_request_type type);
 
  private:

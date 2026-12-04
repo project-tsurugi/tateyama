@@ -24,12 +24,30 @@ namespace tateyama::endpoint::common {
 
 class alive_timer {
 public:
+    /**
+     * @brief create a new object
+     * @param timeout the timeout in seconds, 0 disables the timeout; if enabled, the expiration time is set to now + timeout
+     */
     explicit alive_timer(std::size_t timeout);
 
+    /**
+     * @brief update the expiration time to now + timeout, if the timeout is enabled
+     * @details unless force is true, the expiration time is only extended (never shortened),
+     * and is not set if it has not been set yet.
+     * @param force if true, set the expiration time unconditionally
+     */
     void update_expiration_time(bool force = false);
 
+    /**
+     * @brief returns whether the expiration time has passed
+     * @return true if the expiration time is set and the current time is past it, false otherwise
+     */
     bool is_expiration_time_over();
 
+    /**
+     * @brief returns the expiration time
+     * @return the expiration time in milliseconds since the clock's epoch, or 0 if the timeout is disabled or the expiration time is not set
+     */
     [[nodiscard]] std::uint64_t next_expiration() const noexcept;
 
 private:

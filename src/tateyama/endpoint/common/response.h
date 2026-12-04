@@ -34,20 +34,53 @@ namespace tateyama::endpoint::common {
  */
 class response : public tateyama::api::server::response {
 public:
+    /**
+     * @brief create a new object
+     * @param index the index (slot) of this response
+     * @param conf the worker configuration
+     */
     response(std::size_t index, const configuration& conf);
 
+    /**
+     * @brief set the session id
+     * @param id the session id
+     */
     void session_id(std::size_t id) override;
 
+    /**
+     * @brief returns whether cancel has been requested
+     * @return true if cancel() has been called
+     */
     [[nodiscard]] bool check_cancel() const override;
 
+    /**
+     * @brief add a blob to this response
+     * @param blob the blob info
+     * @return status::ok on success, status::operation_denied if privileged blob transfer is not allowed,
+     * status::unknown if an exception occurred while adding
+     */
     tateyama::status add_blob(std::unique_ptr<tateyama::api::server::blob_info> blob) override;
 
+    /**
+     * @brief set the cancel flag of this response
+     */
     void cancel() noexcept;
 
+    /**
+     * @brief returns whether this response has completed
+     * @return true if set_completed() has been called and no data channel is held, false otherwise
+     */
     [[nodiscard]] bool is_completed() noexcept;
 
+    /**
+     * @brief mark this response as completed
+     */
     void set_completed() noexcept;
 
+    /**
+     * @brief returns a label describing the data channel state
+     * @return the state label
+     */
     [[nodiscard]] std::string_view state_label() noexcept;
 
 protected:

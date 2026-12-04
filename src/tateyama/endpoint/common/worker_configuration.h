@@ -52,15 +52,57 @@ enum class connection_type : std::uint32_t {
 
 class alignas(64) configuration {
 public:
+    /**
+     * @brief create a new object
+     * @details sets up the session bridge, database info, authentication bridge, administrators and blob relay service
+     * from the environment, and reads the blob relay settings from the grpc_server and blob_relay sections.
+     * @param con the connection type
+     * @param env the framework environment
+     * @throws std::runtime_error if no configuration_provider is found or the administrators setting is invalid
+     */
     configuration(connection_type con, tateyama::framework::environment& env);
+    /**
+     * @brief enable the session timeout and set its parameters
+     * @param refresh_timeout the refresh timeout in seconds
+     * @param max_refresh_timeout the maximum refresh timeout in seconds
+     * @throws std::runtime_error if either value is less than 120
+     */
     void set_timeout(std::size_t refresh_timeout, std::size_t max_refresh_timeout);
+    /**
+     * @brief set the authentication timeout
+     * @param timeout the authentication timeout in seconds
+     */
     void set_authentication_timeout(std::size_t timeout);
+    /**
+     * @brief set whether privileged blob transfer is allowed
+     * @param allow true to allow
+     */
     void allow_blob_privileged(bool allow);
+    /**
+     * @brief returns the database info
+     * @return the database info
+     */
     [[nodiscard]] tateyama::api::server::database_info const& database_info() const noexcept;
 
     // for initialization
+    /**
+     * @brief returns the database info provided by the configuration_provider in the environment
+     * @param env the framework environment
+     * @return the database info
+     * @throws std::runtime_error if no configuration_provider is found
+     */
     static api::server::database_info const& database_info(tateyama::framework::environment& env);
+    /**
+     * @brief returns the authentication bridge if authentication is enabled
+     * @param env the framework environment
+     * @return the authentication bridge, or nullptr if authentication.enabled is not set or false
+     */
     static std::shared_ptr<tateyama::authentication::resource::bridge> authentication_bridge(tateyama::framework::environment& env);
+    /**
+     * @brief returns the blob relay service from the service adapter in the environment
+     * @param env the framework environment
+     * @return the blob relay service, or nullptr if no service adapter is found
+     */
     static std::shared_ptr<data_relay_grpc::blob_relay::blob_relay_service> blob_service(tateyama::framework::environment& env);
 
 private:
@@ -93,13 +135,24 @@ class resources {
 public:
     class blob_session_container {
     public:
+        /**
+         * @brief create a new object
+         * @param blob_session the blob session to hold
+         */
         explicit blob_session_container(data_relay_grpc::common::blob_session& blob_session);
+        /**
+         * @brief destruct the object, disposing the held blob session
+         */
         ~blob_session_container();
         blob_session_container(blob_session_container const&) = delete;
         blob_session_container(blob_session_container&&) = delete;
         blob_session_container& operator = (blob_session_container const&) = delete;
         blob_session_container& operator = (blob_session_container&&) = delete;
 
+        /**
+         * @brief returns the held blob session
+         * @return the blob session
+         */
         [[nodiscard]] data_relay_grpc::common::blob_session& blob_session() const;
     private:
         data_relay_grpc::common::blob_session& blob_session_;
@@ -111,15 +164,57 @@ public:
         blob_relay_streaming = 2,
     };
 
+    /**
+     * @brief create a new object
+     * @details sets up the session info and creates the session variable set from the session variable declarations
+     * (an empty set if no session bridge is available).
+     * @param config the worker configuration
+     * @param session_id the session id
+     * @param conn_info the connection information
+     */
     resources(const configuration& config, std::size_t session_id, std::string_view conn_info);
 
+    /**
+     * @brief returns the session id
+     * @return the session id
+     */
     [[nodiscard]] std::size_t session_id() const noexcept;
+    /**
+     * @brief returns the session info
+     * @return the session info
+     */
     [[nodiscard]] session_info_impl& session_info() noexcept;
+    /**
+     * @brief returns the session store
+     * @return the session store
+     */
     [[nodiscard]] tateyama::api::server::session_store& session_store() noexcept;
+    /**
+     * @brief returns the session variable set
+     * @return the session variable set
+     */
     [[nodiscard]] tateyama::session::session_variable_set& session_variable_set() noexcept;
+    /**
+     * @brief set the blob session
+     * @details the blob session is held in a container that disposes it when replaced or destructed.
+     * @param blob_session_created the blob session
+     */
     void blob_session(data_relay_grpc::common::blob_session& blob_session_created);
+    /**
+     * @brief returns the blob session
+     * @return the blob session
+     * @throws std::runtime_error if no blob session has been set
+     */
     [[nodiscard]] data_relay_grpc::common::blob_session& blob_session() const;
+    /**
+     * @brief set the blob transfer type
+     * @param type the blob transfer type
+     */
     void blob_transfer(blob_transfer_type type);
+    /**
+     * @brief returns the blob transfer type
+     * @return the blob transfer type
+     */
     [[nodiscard]] blob_transfer_type blob_transfer() const noexcept;
 
 private:

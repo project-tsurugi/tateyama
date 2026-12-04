@@ -29,12 +29,25 @@ namespace tateyama::endpoint::stream {
 class alignas(64) stream_request : public tateyama::endpoint::common::request {
 public:
     stream_request() = delete;
+    /**
+     * @brief Construct a new object from a received request message.
+     * @details Parses the framework header of the message and keeps the remaining payload.
+     * @param session_socket the stream_socket that received the request
+     * @param payload the received message including the framework header
+     * @param resources the resources of the session
+     * @param local_id the request id local to the session
+     * @param conf the endpoint configuration
+     */
     explicit stream_request(stream_socket& session_socket,
                             std::string& payload,
                             tateyama::endpoint::common::resources& resources,
                             std::size_t local_id,
                             const tateyama::endpoint::common::configuration& conf);
 
+    /**
+     * @brief Return the payload of the request without the framework header.
+     * @return the payload of the request
+     */
     [[nodiscard]] std::string_view payload() const override;
 
 private:

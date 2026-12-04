@@ -46,16 +46,42 @@ namespace tateyama::endpoint::ipc::bootstrap {
  */
 class ipc_listener : public tateyama::endpoint::common::listener_common {
 public:
+    /**
+     * @brief Create an IPC listener.
+     * @details Reads the ipc_endpoint and session sections of the configuration, creates the connection
+     * container, and sets up the session status and the IPC metrics.
+     * @param env the environment
+     * @throws std::runtime_error if a required configuration item is missing or invalid
+     */
     explicit ipc_listener(tateyama::framework::environment& env);
 
+    /**
+     * @brief Accept connections and start a worker thread for each session until termination is requested.
+     * @details Waits for arrive_and_wait() of the other thread before listening. On termination,
+     * requests shutdown of the workers and waits for all of them to finish.
+     */
     void operator()()  override;
 
+    /**
+     * @brief Wait at the barrier shared by the listener thread and the thread that starts it.
+     */
     void arrive_and_wait() override;
 
+    /**
+     * @brief Request termination of the listener via the connection queue.
+     */
     void terminate() override;
 
+    /**
+     * @brief Print diagnostic information of the live sessions and the connection queue.
+     * @param os the output stream
+     */
     void print_diagnostic(std::ostream& os) override;
 
+    /**
+     * @brief Apply the function to each ongoing request of the workers not terminated.
+     * @param func the function to be applied, which receives the request and its start time
+     */
     void foreach_request(const callback& func) override;
 
 private:

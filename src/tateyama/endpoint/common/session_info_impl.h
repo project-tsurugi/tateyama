@@ -29,22 +29,61 @@ class worker_common;
  */
 class session_info_impl : public tateyama::api::server::session_info {
 public:
+    /**
+     * @brief create a new object, recording the current time as the session start time
+     * @param id the session id
+     * @param con_type the connection type name
+     * @param con_info the connection information
+     * @param administrators the administrators used to determine the user type, must outlive this object
+     */
     session_info_impl(std::size_t id, std::string_view con_type, std::string_view con_info, const tateyama::endpoint::common::administrators& administrators);
 
+    /**
+     * @brief returns the session id
+     * @return the session id
+     */
     [[nodiscard]] id_type id() const noexcept override;
 
+    /**
+     * @brief returns the session label provided by the client
+     * @return the session label, empty if not provided
+     */
     [[nodiscard]] std::string_view label() const noexcept override;
 
+    /**
+     * @brief returns the application name provided by the client
+     * @return the application name, empty if not provided
+     */
     [[nodiscard]] std::string_view application_name() const noexcept override;
 
+    /**
+     * @brief returns the time when this object was created
+     * @return the session start time
+     */
     [[nodiscard]] time_type start_at() const noexcept override;
 
+    /**
+     * @brief returns the connection type name
+     * @return the connection type name given at construction
+     */
     [[nodiscard]] std::string_view connection_type_name() const noexcept override;
 
+    /**
+     * @brief returns the connection information
+     * @return the connection information
+     */
     [[nodiscard]] std::string_view connection_information() const noexcept override;
 
+    /**
+     * @brief returns the authenticated user name
+     * @return the user name, or std::nullopt if no user name has been set
+     */
     [[nodiscard]] std::optional<std::string_view> username() const noexcept override;
 
+    /**
+     * @brief returns the user type of this session
+     * @return administrator if no user name has been set or the user is an administrator, standard otherwise
+     */
     [[nodiscard]] tateyama::api::server::user_type user_type() const noexcept override;
 
 private:

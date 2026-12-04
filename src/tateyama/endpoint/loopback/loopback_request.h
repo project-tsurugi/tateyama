@@ -60,16 +60,41 @@ public:
      */
     [[nodiscard]] std::string_view payload() const override;
 
+    /**
+     * @brief accessor to the database information
+     * @return the default-constructed database_info held by this request
+     */
     [[nodiscard]] tateyama::api::server::database_info const& database_info() const noexcept override;
 
+    /**
+     * @brief accessor to the session information
+     * @return the session_info of this request, built with the session identifier and "loopback" as the label
+     */
     [[nodiscard]] tateyama::api::server::session_info const& session_info() const noexcept override;
 
+    /**
+     * @brief accessor to the session store
+     * @return the session_store held by this request
+     */
     [[nodiscard]] tateyama::api::server::session_store& session_store() noexcept override;
 
+    /**
+     * @brief accessor to the session variable set
+     * @return the session_variable_set held by this request
+     */
     [[nodiscard]] tateyama::session::session_variable_set& session_variable_set() noexcept override;
 
+    /**
+     * @brief check whether the blob with the given channel name exists (blob is not supported)
+     * @return false always
+     */
     [[nodiscard]] bool has_blob(std::string_view) const noexcept override;
 
+    /**
+     * @brief retrieve the blob with the given channel name (blob is not supported)
+     * @return never returns
+     * @throws std::runtime_error always, because blob is not supported with loopback endpoint
+     */
     [[nodiscard]] tateyama::api::server::blob_info const& get_blob(std::string_view) const override;
 
 private:
