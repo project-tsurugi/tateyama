@@ -130,8 +130,9 @@ protected:
 
 private:
     const configuration& conf_;
-    bool cancel_{};
-    bool completed_{};
+    // set by the worker thread and read by the threads of the service, and vice versa
+    std::atomic_bool cancel_{};
+    std::atomic_bool completed_{};
 
     state state_{state::no_data_channel};
 };
