@@ -53,7 +53,7 @@ void server_wire_container_impl::resultset_wire_container_impl::annex::notify() 
     cnd_chunks_.notify_one();
 }
 
-bool server_wire_container_impl::resultset_wire_container_impl::annex::transfer(tateyama::common::wire::shm_resultset_wire* wire, bool& released) {
+bool server_wire_container_impl::resultset_wire_container_impl::annex::transfer(tateyama::common::wire::shm_resultset_wire* wire, const std::atomic_bool& released) {
     while (!exhausted()) {
         std::unique_lock<std::mutex> lock(mtx_chunks_);
         if (chunks_.empty() && !full_ && !released) {
