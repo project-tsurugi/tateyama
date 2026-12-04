@@ -73,8 +73,11 @@ void stream_socket::send(std::uint16_t slot, std::string_view payload, bool body
 }
 
 void stream_socket::send_result_set_hello(std::uint16_t slot, std::string_view name) {  // for RESPONSE_RESULT_SET_HELLO
-    if (sending_.at(slot) != sending_status::sending) {
-        sending_.at(slot) = sending_status::sending;
+    {
+        std::unique_lock<std::mutex> lock(slot_mutex_);
+        if (sending_.at(slot) != sending_status::sending) {
+            sending_.at(slot) = sending_status::sending;
+        }
     }
     VLOG_LP(log_trace)  << "<-- RESPONSE_RESULT_SET_HELLO " << static_cast<std::uint32_t>(slot) << ", " << name;
     send_response(RESPONSE_RESULT_SET_HELLO, slot, name);
@@ -91,13 +94,21 @@ void stream_socket::send_session_bye_ok() {  // for RESPONSE_SESSION_BYE_OK
 }
 
 void stream_socket::send(std::uint16_t slot, unsigned char writer, std::string_view payload) { // for RESPONSE_RESULT_SET_PAYLOAD
-    if (sending_.at(slot) != sending_status::sending) {
-        if (sending_.at(slot) == sending_status::closed) {
-            VLOG_LP(log_trace) << " == send early eor to the client as client closed the result set " << static_cast<std::uint32_t>(slot) << ", " << static_cast<std::uint32_t>(writer);
-            send_result_set_delimiter(slot, writer);
-            send_result_set_bye(slot);
+    bool early_eor{};
+    {
+        std::unique_lock<std::mutex> lock(slot_mutex_);
+        if (auto status = sending_.at(slot); status != sending_status::sending) {
+            if (status != sending_status::closed) {
+                return;
+            }
             sending_.at(slot) = sending_status::finished;
+            early_eor = true;
         }
+    }
+    if (early_eor) {
+        VLOG_LP(log_trace) << " == send early eor to the client as client closed the result set " << static_cast<std::uint32_t>(slot) << ", " << static_cast<std::uint32_t>(writer);
+        send_result_set_delimiter(slot, writer);
+        send_result_set_bye(slot);
         return;
     }
     VLOG_LP(log_trace) << (!payload.empty() ? "<-- RESPONSE_RESULT_SET_PAYLOAD " : "<-- RESPONSE_RESULT_SET_COMMIT ") << static_cast<std::uint32_t>(slot) << ", " << static_cast<std::uint32_t>(writer);
@@ -162,6 +173,7 @@ std::string_view stream_socket::connection_info() const {
 }
 
 bool stream_socket::is_sending(std::uint16_t slot) const {
+    std::unique_lock<std::mutex> lock(slot_mutex_);
     return sending_.at(slot) == sending_status::sending;
 }
 
@@ -335,6 +347,7 @@ bool stream_socket::send_all(const void* data, std::size_t length, int flags) co
 }
 
 void stream_socket::release_slot(unsigned int slot) {
+    std::unique_lock<std::mutex> lock(slot_mutex_);
     if (sending_.at(slot) != sending_status::sending) {
         LOG_LP(ERROR) << "slot " << slot << " is already not sending";
         return;
