@@ -141,6 +141,7 @@ target_link_libraries(${ENGINE}
         PRIVATE rt # for shm
         PRIVATE crypto
         PRIVATE jwt
+        PRIVATE ${CMAKE_DL_LIBS} # for additional components
 )
 
 if (ENABLE_GRPC)
