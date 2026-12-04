@@ -431,8 +431,11 @@ void server_wire_container_impl::response_wire_container_impl::write(const char*
     {
         std::scoped_lock<std::mutex> lock(thread_mtx_);
         responses_.emplace(std::string(from, header.get_length()), header);
+        // the previous writer thread, if any, has finished (thread_active_ is false), so this join does not block long
+        if (writer_thread_.joinable()) {
+            writer_thread_.join();
+        }
         writer_thread_ = std::thread(std::ref(*this));
-        writer_thread_.detach();
         std::atomic_thread_fence(std::memory_order_acq_rel);
         thread_active_ = true;
     }
@@ -463,6 +466,16 @@ void server_wire_container_impl::response_wire_container_impl::operator()() {
 
 void server_wire_container_impl::response_wire_container_impl::notify_shutdown() {
     wire_->notify_shutdown();
+}
+
+server_wire_container_impl::response_wire_container_impl::~response_wire_container_impl() {
+    // the writer thread uses this object, so wait for it to finish before destruction
+    if (writer_thread_.joinable()) {
+        if (thread_active_ && wire_ != nullptr) {
+            wire_->force_close();  // the session is over; wake up the writer waiting for room in the wire
+        }
+        writer_thread_.join();
+    }
 }
 
 void server_wire_container_impl::response_wire_container_impl::force_close() {  // in case of the client timeout of keep alive
