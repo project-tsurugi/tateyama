@@ -241,7 +241,7 @@ private:
     std::size_t slot_size_{SLOT_SIZE};
     std::string connection_info_{};
     std::mutex mutex_{};
-    std::mutex slot_mutex_{};
+    mutable std::mutex slot_mutex_{};  // guards sending_, which change_slot_size() may reallocate
     connection_socket* envelope_;
 
     await_result await(unsigned char& info, std::uint16_t& slot, std::string& payload);
