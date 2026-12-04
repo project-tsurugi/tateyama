@@ -100,10 +100,10 @@ public:
     [[nodiscard]] std::map<std::string, std::vector<std::string>, std::less<>> const& all_committed_data() const noexcept;
 
     /**
-     * retrieve all committed data of all channels
-     * @post loopback_data_writer::commit() of all acquired writers
-     * @post loopback_data_channel::release() of all acquired writers
-     * @post release_channel() of all acquired channels
+     * @brief take out the committed data of all channels released by release_channel()
+     * @return the map from channel name to the list of committed data; the data are removed from this object
+     * @pre the writers have been committed and released, and the channels have been released by the service,
+     * as the data of channels or writers not released yet are not included
      * @note this method is intended to call only once after all writing operations are finished clean
      */
     [[nodiscard]] std::map<std::string, std::vector<std::string>, std::less<>> release_all_committed_data() noexcept;
