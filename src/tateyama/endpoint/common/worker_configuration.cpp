@@ -84,7 +84,16 @@ api::server::database_info const& configuration::database_info(tateyama::framewo
 }
 
 std::shared_ptr<tateyama::authentication::resource::bridge> configuration::authentication_bridge(tateyama::framework::environment& env) {
-    if (auto enabled_opt = env.configuration()->get_section("authentication")->get<bool>("enabled"); enabled_opt) {
+    // treat as authentication disabled if the configuration or the authentication section is missing
+    const auto& cfg = env.configuration();
+    if (!cfg) {
+        return nullptr;
+    }
+    auto* section = cfg->get_section("authentication");
+    if (!section) {
+        return nullptr;
+    }
+    if (auto enabled_opt = section->get<bool>("enabled"); enabled_opt) {
         if (enabled_opt.value()) {
             return env.resource_repository().find<tateyama::authentication::resource::bridge>();
         }
