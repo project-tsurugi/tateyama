@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <cerrno>
 #include <iostream>
 
 #include "stream.h"
@@ -184,7 +185,7 @@ stream_socket::await_result stream_socket::await(unsigned char& info, std::uint1
             return await_result::timeout;
         }
         if (fds_[0].revents & POLLIN) {  // NOLINT
-            if (auto size_i = ::recv(socket_, &info, 1, 0); size_i == 0) {
+            if (!recv(reinterpret_cast<char*>(&info), 1)) {  // NOLINT
                 VLOG_LP(log_trace) << "socket is closed by the client";
                 return await_result::socket_closed;
             }
@@ -265,16 +266,17 @@ bool stream_socket::recv(std::string& payload) {
 }
 
 bool stream_socket::recv(char* to, const std::size_t size) {  // NOLINT
-    auto received = ::recv(socket_, to, size, 0);
-    if (received == 0) {
-        return false;
-    }
-    while (received < static_cast<std::int64_t>(size)) {
+    std::size_t received{};
+    while (received < size) {
         auto s = ::recv(socket_, to + received, size - received, 0);  // NOLINT
-        if (s == 0) {
-            return false;
+        if (s > 0) {
+            received += static_cast<std::size_t>(s);
+            continue;
         }
-        received += s;
+        if (s < 0 && errno == EINTR) {
+            continue;
+        }
+        return false;  // closed by the client (0), or an error such as ECONNRESET (-1)
     }
     return true;
 }
