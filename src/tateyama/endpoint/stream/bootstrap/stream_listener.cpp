@@ -140,11 +140,15 @@ void stream_listener::operator()() {
         DVLOG_LP(log_trace) << "created session stream: " << session_id_;
         std::size_t index = 0;
         bool found = false;
-        for (; index < workers_.size() ; index++) {
-            auto& worker = workers_.at(index);
-            if (!worker) {
-                found = true;
-                break;
+        {
+            // worker threads empty their own entries under mtx_workers_ when they finish
+            std::unique_lock<std::mutex> lock(mtx_workers_);
+            for (; index < workers_.size() ; index++) {
+                auto& worker = workers_.at(index);
+                if (!worker) {
+                    found = true;
+                    break;
+                }
             }
         }
         if (!found) {
