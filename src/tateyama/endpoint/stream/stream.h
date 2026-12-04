@@ -295,9 +295,9 @@ public:
      */
     explicit connection_socket(std::uint32_t port);  // for tests
     /**
-     * @brief Destruct the object.
+     * @brief Destruct the object, closing the listening socket (unless closed by close()) and the pipe.
      */
-    ~connection_socket() = default;
+    ~connection_socket();
 
     /**
      * @brief Copy and move constructers are deleted.
@@ -330,6 +330,7 @@ public:
 private:
     int socket_;
     int pair_[2]{};  // NOLINT
+    mutable bool socket_closed_{};
     fd_set fds_{};
 
     std::size_t socket_limit_;
