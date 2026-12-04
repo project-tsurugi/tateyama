@@ -371,6 +371,12 @@ connection_socket::connection_socket(std::uint32_t port, std::size_t timeout, st
 
     // create a socket
     socket_ = ::socket(AF_INET, SOCK_STREAM, 0);
+    if (socket_ < 0) {
+        auto error_number = errno;
+        ::close(pair_[0]);
+        ::close(pair_[1]);
+        throw std::runtime_error("cannot create a socket, errno = " + std::to_string(error_number));
+    }
     const int enable = 1;
     if (setsockopt(socket_, SOL_SOCKET, SO_REUSEADDR, &enable, sizeof(enable)) < 0) {
         LOG_LP(ERROR) << "setsockopt() fail";
@@ -382,6 +388,10 @@ connection_socket::connection_socket(std::uint32_t port, std::size_t timeout, st
     socket_address.sin_port = htons(port);
     socket_address.sin_addr.s_addr = INADDR_ANY;
     if (bind(socket_, (struct sockaddr *) &socket_address, sizeof(socket_address)) != 0) {  // NOLINT
+        // the destructor does not run when the constructor throws
+        ::close(socket_);
+        ::close(pair_[0]);
+        ::close(pair_[1]);
         throw std::runtime_error("bind error, probably another server is running on the same port");
     }
     // listen the port
@@ -406,7 +416,13 @@ std::unique_ptr<stream_socket> connection_socket::accept(const std::function<voi
             FD_SET(socket_, &fds_);  // NOLINT
         }
         FD_SET(pair_[0], &fds_);  // NOLINT
-        if (auto rv = select(((pair_[0] > socket_) ? pair_[0] : socket_) + 1, &fds_, nullptr, nullptr, &tv); rv == 0) {
+        if (auto rv = select(((pair_[0] > socket_) ? pair_[0] : socket_) + 1, &fds_, nullptr, nullptr, &tv); rv <= 0) {
+            if (rv < 0) {
+                if (errno != EINTR) {
+                    throw std::runtime_error("select error, errno = " + std::to_string(errno));
+                }
+                continue;  // the fd_set is undefined on an error; retry
+            }
             cleanup();
             continue;
         }
@@ -439,8 +455,17 @@ void connection_socket::request_terminate() {
     }
 }
 
+connection_socket::~connection_socket() {
+    close();
+    ::close(pair_[0]);
+    ::close(pair_[1]);
+}
+
 void connection_socket::close() const {
-    ::close(socket_);
+    if (!socket_closed_) {
+        ::close(socket_);
+        socket_closed_ = true;
+    }
 }
 
 bool connection_socket::is_socket_available() {
