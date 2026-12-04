@@ -107,8 +107,15 @@ void stream_socket::send(std::uint16_t slot, unsigned char writer, std::string_v
     }
     if (early_eor) {
         VLOG_LP(log_trace) << " == send early eor to the client as client closed the result set " << static_cast<std::uint32_t>(slot) << ", " << static_cast<std::uint32_t>(writer);
-        send_result_set_delimiter(slot, writer);
-        send_result_set_bye(slot);
+        {
+            // the delimiter consists of several sends, which must not be interleaved with other messages
+            std::unique_lock<std::mutex> lock(mutex_);
+            if (session_closed_) {
+                return;
+            }
+            send_result_set_delimiter(slot, writer);
+        }
+        send_result_set_bye(slot);  // takes mutex_ by itself
         return;
     }
     VLOG_LP(log_trace) << (!payload.empty() ? "<-- RESPONSE_RESULT_SET_PAYLOAD " : "<-- RESPONSE_RESULT_SET_COMMIT ") << static_cast<std::uint32_t>(slot) << ", " << static_cast<std::uint32_t>(writer);
@@ -133,7 +140,7 @@ void stream_socket::send(std::uint16_t slot, unsigned char writer, std::string_v
     send_result_set_delimiter(slot, writer);
 }
 
-void stream_socket::send_result_set_delimiter(std::uint16_t slot, unsigned char writer) const {
+void stream_socket::send_result_set_delimiter(std::uint16_t slot, unsigned char writer) const {  // a support function, assumes caller hold lock
     char buffer[sizeof(std::uint32_t)];  // NOLINT
     unsigned char info = RESPONSE_RESULT_SET_PAYLOAD;
 
