@@ -45,7 +45,7 @@ class stream_metrics {
     tateyama::metrics::metrics_store& metrics_store_;
 
     tateyama::metrics::metrics_metadata session_count_metadata_ {
-        "stream_session_count"s, "number of active ipc sessions"s,
+        "stream_session_count"s, "number of active stream sessions"s,
         std::vector<std::tuple<std::string, std::string>> {},
         std::vector<std::string> {"session_count"s},
         false
