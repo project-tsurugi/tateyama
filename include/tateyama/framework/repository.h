@@ -21,8 +21,6 @@
 
 #include <glog/logging.h>
 
-#include <takatori/util/detect.h>
-
 #include <tateyama/utils/cache_align.h>
 #include <tateyama/framework/component.h>
 #include <tateyama/framework/resource.h>
@@ -33,6 +31,12 @@ namespace tateyama::framework {
 namespace details {
 
 template <class T> using id_return_type = decltype(std::declval<T&>().id());
+
+template <class T, class = void>
+struct has_id : std::false_type {};
+
+template <class T>
+struct has_id<T, std::void_t<id_return_type<T>>> : std::is_same<component::id_type, id_return_type<T>> {};
 
 }
 
@@ -59,7 +63,7 @@ public:
      * @brief add new component
      */
     void add(std::shared_ptr<T> arg) {
-        if constexpr (std::is_same_v<component::id_type, takatori::util::detect_t<details::id_return_type, T>>) {
+        if constexpr (details::has_id<T>::value) {
             if (find_by_id(arg->id())) {
                 LOG(ERROR) << "Components added with duplicate id.";
             }

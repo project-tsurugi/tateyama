@@ -15,6 +15,8 @@
  */
 #pragma once
 
+#include <memory>
+
 #include "writer.h"
 
 #include <tateyama/status.h>

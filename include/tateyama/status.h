@@ -17,7 +17,9 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <takatori/util/enum_set.h>
+#include <cstdlib>
+#include <ostream>
+#include <string_view>
 
 namespace tateyama {
 
