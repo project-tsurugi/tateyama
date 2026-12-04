@@ -194,3 +194,33 @@ void ipc_worker::on_response_completed(std::size_t index) {
 }
 
 }
+
+namespace tateyama::endpoint::ipc::bootstrap {
+
+ipc_worker::ipc_worker(tateyama::framework::routing_service& service,
+           const tateyama::endpoint::common::configuration& conf,
+           std::size_t session_id,
+           std::unique_ptr<server_wire_container_impl> wire)
+    : worker_common(conf, session_id, ""),
+      service_(service),
+      wire_(std::move(wire)),
+      request_wire_container_(dynamic_cast<server_wire_container_impl::wire_container_impl*>(wire_->get_request_wire())),
+      conf_(conf) {
+}
+
+void ipc_worker::delete_hook() {
+    shutdown_complete();
+    wire_->get_response_wire().notify_shutdown();
+}
+
+void ipc_worker::resultset_force_close() {
+    wire_->get_garbage_collector()->force_close();
+}
+
+bool ipc_worker::has_incomplete_resultset() {
+    auto* gc = wire_->get_garbage_collector();
+    gc->dump();
+    return !gc->empty();
+}
+
+}  // namespace tateyama::endpoint::ipc::bootstrap

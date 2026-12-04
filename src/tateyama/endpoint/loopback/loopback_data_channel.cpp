@@ -61,3 +61,19 @@ std::vector<std::string> loopback_data_channel::release_committed_data() noexcep
 }
 
 } // namespace tateyama::endpoint::loopback
+
+namespace tateyama::endpoint::loopback {
+
+loopback_data_channel::loopback_data_channel(std::string_view name)
+    : name_(name) {
+}
+
+std::string const& loopback_data_channel::name() const noexcept {
+    return name_;
+}
+
+std::vector<std::string> const& loopback_data_channel::committed_data() const noexcept {
+    return committed_data_list_;
+}
+
+}  // namespace tateyama::endpoint::loopback

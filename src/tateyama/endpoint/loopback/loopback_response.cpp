@@ -66,3 +66,53 @@ std::map<std::string, std::vector<std::string>, std::less<>> loopback_response::
 }
 
 } // namespace tateyama::endpoint::loopback
+
+namespace tateyama::endpoint::loopback {
+
+void loopback_response::session_id(std::size_t id) {
+    session_id_ = id;
+}
+
+std::size_t loopback_response::session_id() const noexcept {
+    return session_id_;
+}
+
+tateyama::status loopback_response::body_head(std::string_view body_head) {
+    body_head_ = body_head;
+    return tateyama::status::ok;
+}
+
+std::string_view loopback_response::body_head() const noexcept {
+    return body_head_;
+}
+
+tateyama::status loopback_response::body(std::string_view body) {
+    body_ = body;
+    return tateyama::status::ok;
+}
+
+std::string_view loopback_response::body() const noexcept {
+    return body_;
+}
+
+void loopback_response::error(proto::diagnostics::Record const& record) {
+    error_rec_ = record;
+}
+
+proto::diagnostics::Record const& loopback_response::error() const noexcept {
+    return error_rec_;
+}
+
+bool loopback_response::check_cancel() const {
+    return false;
+}
+
+tateyama::status loopback_response::add_blob([[maybe_unused]] std::unique_ptr<tateyama::api::server::blob_info> blob) {
+    return tateyama::status::ok;
+}
+
+std::map<std::string, std::vector<std::string>, std::less<>> const& loopback_response::all_committed_data() const noexcept {
+    return committed_data_map_;
+}
+
+}  // namespace tateyama::endpoint::loopback

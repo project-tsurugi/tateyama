@@ -27,14 +27,32 @@ namespace tateyama::endpoint::loopback {
  */
 class loopback_data_writer: public tateyama::api::server::writer {
 public:
+    /**
+     * @brief append the data to the current (not yet committed) data
+     * @param data the pointer to the binary data to write
+     * @param length the length of the data in bytes
+     * @return tateyama::status::ok always
+     */
     tateyama::status write(const char *data, std::size_t length) override;
+    /**
+     * @brief commit the current data as one entry of the committed data list
+     * @details nothing is added if no data has been written since the last commit.
+     * @return tateyama::status::ok always
+     */
     tateyama::status commit() override;
 
     // just for unit test
-    [[nodiscard]] std::vector<std::string> const& committed_data() const noexcept {
-        return committed_data_list_;
-    }
+    /**
+     * @brief accessor to the committed data of this writer
+     * @return the list of committed data
+     */
+    [[nodiscard]] std::vector<std::string> const& committed_data() const noexcept;
 
+    /**
+     * @brief take out the committed data of this writer
+     * @details the committed data list of this writer becomes empty after this call.
+     * @return the list of committed data
+     */
     [[nodiscard]] std::vector<std::string> release_committed_data() noexcept;
 private:
     std::string current_data_ { };

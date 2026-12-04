@@ -34,3 +34,24 @@ tateyama::loopback::buffered_response loopback_endpoint::request(std::size_t ses
 }
 
 } // namespace tateyama::endpoint::loopback
+
+namespace tateyama::endpoint::loopback {
+
+bool loopback_endpoint::setup(tateyama::framework::environment &env) {
+    service_ = env.service_repository().find<tateyama::framework::routing_service>();
+    return service_ != nullptr;
+}
+
+bool loopback_endpoint::start(tateyama::framework::environment&) {
+    return true;
+}
+
+std::string_view loopback_endpoint::label() const noexcept {
+    return component_label;
+}
+
+bool loopback_endpoint::shutdown(tateyama::framework::environment&) {
+    return true;
+}
+
+}  // namespace tateyama::endpoint::loopback

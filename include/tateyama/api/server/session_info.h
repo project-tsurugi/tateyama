@@ -17,6 +17,7 @@
 
 #include <string_view>
 #include <chrono>
+#include <optional>
 
 namespace tateyama::api::server {
 

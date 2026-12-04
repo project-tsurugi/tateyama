@@ -261,3 +261,35 @@ void ipc_writer::release() {
 }
 
 }
+
+namespace tateyama::endpoint::ipc {
+
+ipc_writer::ipc_writer(server_wire_container::unq_p_resultset_wire_conteiner wire)
+    : resultset_wire_(std::move(wire)) {}
+
+ipc_data_channel::ipc_data_channel(server_wire_container::unq_p_resultset_wires_conteiner resultset_wires, garbage_collector& gc)
+    : resultset_wires_(std::move(resultset_wires)), garbage_collector_(gc) {
+}
+
+ipc_data_channel::~ipc_data_channel() {
+    shutdown(false);
+}
+
+ipc_response::ipc_response(server_wire_container& server_wire,
+             std::size_t index,
+             std::function<void(void)> clean_up,
+             const tateyama::endpoint::common::configuration& conf,
+             std::thread::id worker)
+  :
+      tateyama::endpoint::common::response(index, conf),
+      server_wire_(server_wire),
+      garbage_collector_(*server_wire_.get_garbage_collector()),
+      clean_up_(std::move(clean_up)),
+      worker_(worker) {
+  }
+
+ipc_response::~ipc_response() {
+    data_channel_.reset();
+}
+
+}  // namespace tateyama::endpoint::ipc

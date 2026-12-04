@@ -33,36 +33,35 @@ class alignas(64) ipc_request : public tateyama::endpoint::common::request {
     constexpr static std::size_t SPO_SIZE = 256;
 
 public:
+    /**
+     * @brief Create a request object by reading the request message from the request wire.
+     * @details Reads the message of the length given by the header, parses its framework header,
+     * keeps the payload, and disposes of the message in the request wire.
+     * @param server_wire the server wire container of the session
+     * @param header the message header of the request
+     * @param recources the resources of the session
+     * @param local_id the session-local id of this request
+     * @param conf the endpoint configuration
+     */
     ipc_request(server_wire_container& server_wire,
                 tateyama::common::wire::message_header& header,
                 tateyama::endpoint::common::resources& recources,
                 std::size_t local_id,
-                const tateyama::endpoint::common::configuration& conf) :
-        tateyama::endpoint::common::request(recources, local_id, conf),
-        server_wire_(server_wire),
-        length_(header.get_length()),
-        index_(header.get_idx()) {
-
-        std::string_view message{};
-        auto *request_wire = server_wire_.get_request_wire();
-
-        if (length_ <= SPO_SIZE) {
-            request_wire->read(spo_.data());
-            message = std::string_view(spo_.data(), length_);
-        } else {
-            long_payload_.resize(length_);
-            request_wire->read(long_payload_.data());
-            message = std::string_view(long_payload_.data(), length_);
-        }
-        endpoint::common::parse_result res{};
-        parse_framework_header(message, res);
-        payload_ = res.payload_;
-        request_wire->dispose();
-    }
+                const tateyama::endpoint::common::configuration& conf);
 
     ipc_request() = delete;
 
+    /**
+     * @brief Returns the payload of the request, i.e. the message without the framework header.
+     * @return the payload of the request
+     */
     [[nodiscard]] std::string_view payload() const override;
+
+    /**
+     * @brief Dispose of the request.
+     * @details This implementation only outputs a trace log; the message in the request wire
+     * has already been disposed of by the constructor.
+     */
     void dispose();
 
 private:

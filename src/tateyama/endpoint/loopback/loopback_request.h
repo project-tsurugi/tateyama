@@ -37,62 +37,65 @@ public:
      * @param service_id service identifier of the request
      * @param payload payload binary data of the request
      */
-    loopback_request(std::size_t session_id, std::size_t service_id, std::string_view payload) :
-            session_id_(session_id), service_id_(service_id), payload_(payload) {
-    }
+    loopback_request(std::size_t session_id, std::size_t service_id, std::string_view payload);
 
     /**
      * @brief accessor to session identifier
      */
-    [[nodiscard]] std::size_t session_id() const override {
-        return session_id_;
-    }
+    [[nodiscard]] std::size_t session_id() const override;
 
     /**
      * @brief accessor to target service identifier
      */
-    [[nodiscard]] std::size_t service_id() const override {
-        return service_id_;
-    }
+    [[nodiscard]] std::size_t service_id() const override;
 
     /**
      * @brief accessor to local identifier (dummy)
      */
-    [[nodiscard]] std::size_t local_id() const override {
-        return 0;
-    }
+    [[nodiscard]] std::size_t local_id() const override;
 
     /**
      * @brief accessor to the payload binary data
      * @return the view to the payload
      */
-    [[nodiscard]] std::string_view payload() const override {
-        return payload_;
-    }
+    [[nodiscard]] std::string_view payload() const override;
 
-    [[nodiscard]] tateyama::api::server::database_info const& database_info() const noexcept override {
-        return database_info_;
-    }
+    /**
+     * @brief accessor to the database information
+     * @return the default-constructed database_info held by this request
+     */
+    [[nodiscard]] tateyama::api::server::database_info const& database_info() const noexcept override;
 
-    [[nodiscard]] tateyama::api::server::session_info const& session_info() const noexcept override {
-        return session_info_;
-    }
+    /**
+     * @brief accessor to the session information
+     * @return the session_info of this request, built with the session identifier and "loopback" as the label
+     */
+    [[nodiscard]] tateyama::api::server::session_info const& session_info() const noexcept override;
 
-    [[nodiscard]] tateyama::api::server::session_store& session_store() noexcept override {
-        return session_store_;
-    }
+    /**
+     * @brief accessor to the session store
+     * @return the session_store held by this request
+     */
+    [[nodiscard]] tateyama::api::server::session_store& session_store() noexcept override;
 
-    [[nodiscard]] tateyama::session::session_variable_set& session_variable_set() noexcept override {
-        return session_variable_set_;
-    }
+    /**
+     * @brief accessor to the session variable set
+     * @return the session_variable_set held by this request
+     */
+    [[nodiscard]] tateyama::session::session_variable_set& session_variable_set() noexcept override;
 
-    [[nodiscard]] bool has_blob(std::string_view) const noexcept override {
-        return false;
-    }
+    /**
+     * @brief check whether the blob with the given channel name exists (blob is not supported)
+     * @return false always
+     */
+    [[nodiscard]] bool has_blob(std::string_view) const noexcept override;
 
-    [[nodiscard]] tateyama::api::server::blob_info const& get_blob(std::string_view) const override {
-        throw std::runtime_error("blob is not supported with loopback endpoint");
-    }
+    /**
+     * @brief retrieve the blob with the given channel name (blob is not supported)
+     * @return never returns
+     * @throws std::runtime_error always, because blob is not supported with loopback endpoint
+     */
+    [[nodiscard]] tateyama::api::server::blob_info const& get_blob(std::string_view) const override;
 
 private:
     const std::size_t session_id_;
