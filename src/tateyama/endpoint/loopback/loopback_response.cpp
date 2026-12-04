@@ -42,6 +42,9 @@ tateyama::status loopback_response::acquire_channel(std::string_view name,
 
 tateyama::status loopback_response::release_channel(tateyama::api::server::data_channel &ch) {
     auto data_channel = dynamic_cast<loopback_data_channel*>(&ch);
+    if (data_channel == nullptr) {  // not a channel acquired from this response
+        return tateyama::status::not_found;
+    }
     auto &name = data_channel->name();
     //
     {
