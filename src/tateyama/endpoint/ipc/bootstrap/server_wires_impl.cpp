@@ -268,6 +268,8 @@ bool server_wire_container_impl::resultset_wires_container_impl::is_closed() {
 }
 
 bool server_wire_container_impl::resultset_wires_container_impl::is_disposable() {
+    // released_writers_ is added to by add_released_writer() in the threads of the service
+    std::unique_lock<std::mutex> lock(mtx_released_writers_);
     for (auto&& e : released_writers_) {
         if (!e->is_disposable()) {
             return false;
