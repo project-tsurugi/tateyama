@@ -443,9 +443,10 @@ public:
          */
         response_wire_container_impl() = default;
         /**
-         * @brief destruct the object; the response wire in the shared memory is not released here
+         * @brief destruct the object, waiting for the writer thread to finish;
+         * the response wire in the shared memory is not released here
          */
-        ~response_wire_container_impl() override = default;
+        ~response_wire_container_impl() override;
         response_wire_container_impl(response_wire_container_impl const&) = delete;
         response_wire_container_impl(response_wire_container_impl&&) = delete;
         response_wire_container_impl& operator = (response_wire_container_impl const&) = delete;
@@ -460,7 +461,7 @@ public:
         /**
          * @brief write a response message into the response wire
          * @details writes directly if blockable is true or the wire has room for the response; otherwise the response is queued
-         * and written by a detached writer thread, and subsequent responses are queued while that thread is active.
+         * and written by a writer thread, and subsequent responses are queued while that thread is active.
          * @param from the payload of the response message
          * @param header the header of the response message
          * @param blockable true if the call may block until the wire has room
