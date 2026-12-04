@@ -56,6 +56,7 @@ tateyama::status loopback_data_channel::release(tateyama::api::server::writer &w
 
 std::vector<std::string> loopback_data_channel::release_committed_data() noexcept {
     std::vector<std::string> result { };
+    std::scoped_lock<std::mutex> lock(mtx_committed_data_list_);  // release() may run concurrently
     committed_data_list_.swap(result);
     return result;
 }
