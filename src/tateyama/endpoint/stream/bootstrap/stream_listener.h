@@ -112,7 +112,7 @@ private:
 
     std::size_t session_id_{};
     std::unique_ptr<connection_socket> connection_socket_{};
-    std::vector<std::shared_ptr<stream_worker>> workers_{};  // accessed only by the listner thread, thus mutual exclusion in unnecessary.
+    std::vector<std::shared_ptr<stream_worker>> workers_{};  // filled by the listener thread and emptied by the worker threads, under mtx_workers_
     std::set<std::shared_ptr<stream_worker>, tateyama::endpoint::common::pointer_comp<stream_worker>> undertakers_{};
     std::mutex mtx_workers_{};
     std::mutex mtx_undertakers_{};
