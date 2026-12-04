@@ -205,7 +205,7 @@ server_wire_container_impl::resultset_wires_container_impl::resultset_wires_cont
         throw std::runtime_error(ex.what());
     } catch (std::exception &ex) {
         LOG_LP(ERROR) << "running out of boost managed shared memory";
-        throw ex;
+        throw;
     }
 }
 
@@ -249,12 +249,12 @@ tateyama::endpoint::ipc::server_wire_container::unq_p_resultset_wire_conteiner s
     } catch(const boost::interprocess::interprocess_exception& ex) {
         throw std::runtime_error(ex.what());
     } catch(const std::runtime_error& ex) {
-        throw ex;
+        throw;
     } catch(const std::out_of_range& ex) {
-        throw ex;
+        throw;
     } catch (const std::exception &ex) {
         LOG_LP(ERROR) << "unknown error in resultset_wires_container_impl::acquire: " << ex.what();
-        throw ex;
+        throw;
     }
 }
 
