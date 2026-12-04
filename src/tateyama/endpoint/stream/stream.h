@@ -252,6 +252,11 @@ private:
 
     void send_response(unsigned char info, std::uint16_t slot, std::string_view payload, bool force = false);
     void send_payload(std::string_view payload, bool msg_more = false) const;
+    /**
+     * @brief send all the given data to the socket, resending the rest on a partial send or an interruption by a signal
+     * @return true if all the data has been sent, false on an error
+     */
+    bool send_all(const void* data, std::size_t length, int flags) const;
 
     void release_slot(unsigned int slot);
 };

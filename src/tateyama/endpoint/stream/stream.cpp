@@ -109,12 +109,12 @@ void stream_socket::send(std::uint16_t slot, unsigned char writer, std::string_v
         char buffer[sizeof(std::uint16_t)];  // NOLINT
         unsigned char info = RESPONSE_RESULT_SET_PAYLOAD;
 
-        ::send(socket_, &info, 1, MSG_MORE | MSG_NOSIGNAL);
+        send_all(&info, 1, MSG_MORE | MSG_NOSIGNAL);
 
         buffer[0] = slot & 0xff;  // NOLINT
         buffer[1] = (slot / 0x100) & 0xff;  // NOLINT
-        ::send(socket_, &buffer[0], sizeof(std::uint16_t), MSG_MORE | MSG_NOSIGNAL);
-        ::send(socket_, &writer, 1, MSG_MORE | MSG_NOSIGNAL);
+        send_all(&buffer[0], sizeof(std::uint16_t), MSG_MORE | MSG_NOSIGNAL);
+        send_all(&writer, 1, MSG_MORE | MSG_NOSIGNAL);
 
         send_payload(payload, true);
     }
@@ -126,18 +126,18 @@ void stream_socket::send_result_set_delimiter(std::uint16_t slot, unsigned char 
     char buffer[sizeof(std::uint32_t)];  // NOLINT
     unsigned char info = RESPONSE_RESULT_SET_PAYLOAD;
 
-    ::send(socket_, &info, 1, MSG_MORE | MSG_NOSIGNAL);
+    send_all(&info, 1, MSG_MORE | MSG_NOSIGNAL);
 
     buffer[0] = slot & 0xff;  // NOLINT
     buffer[1] = (slot / 0x100) & 0xff;  // NOLINT
-    ::send(socket_, &buffer[0], sizeof(std::uint16_t), MSG_MORE | MSG_NOSIGNAL);
-    ::send(socket_, &writer, 1, MSG_MORE | MSG_NOSIGNAL);
+    send_all(&buffer[0], sizeof(std::uint16_t), MSG_MORE | MSG_NOSIGNAL);
+    send_all(&writer, 1, MSG_MORE | MSG_NOSIGNAL);
 
     buffer[0] = 0;  // NOLINT
     buffer[1] = 0;  // NOLINT
     buffer[2] = 0;  // NOLINT
     buffer[3] = 0;  // NOLINT
-    ::send(socket_, &buffer[0], sizeof(std::uint32_t), MSG_NOSIGNAL);
+    send_all(&buffer[0], sizeof(std::uint32_t), MSG_NOSIGNAL);
 }
 
 void stream_socket::close() {
@@ -295,10 +295,10 @@ void stream_socket::send_response(unsigned char info, std::uint16_t slot, std::s
     if (session_closed_ && !force) {
         return;
     }
-    ::send(socket_, &info, 1, MSG_NOSIGNAL);
+    send_all(&info, 1, MSG_NOSIGNAL);
     buffer[0] = slot & 0xff;  // NOLINT
     buffer[1] = (slot / 0x100) & 0xff;  // NOLINT
-    ::send(socket_, &buffer[0], sizeof(std::uint16_t), MSG_MORE | MSG_NOSIGNAL);
+    send_all(&buffer[0], sizeof(std::uint16_t), MSG_MORE | MSG_NOSIGNAL);
     send_payload(payload);
 }
 
@@ -310,11 +310,28 @@ void stream_socket::send_payload(std::string_view payload, bool msg_more) const 
     buffer[2] = (length / 0x10000) & 0xff;  // NOLINT
     buffer[3] = (length / 0x1000000) & 0xff;  // NOLINT
     if (length > 0) {
-        ::send(socket_, &buffer[0], sizeof(length), MSG_MORE | MSG_NOSIGNAL);
-        ::send(socket_, payload.data(), length, msg_more ? (MSG_MORE | MSG_NOSIGNAL) : MSG_NOSIGNAL);
+        send_all(&buffer[0], sizeof(length), MSG_MORE | MSG_NOSIGNAL);
+        send_all(payload.data(), length, msg_more ? (MSG_MORE | MSG_NOSIGNAL) : MSG_NOSIGNAL);
     } else {
-        ::send(socket_, &buffer[0], sizeof(length), msg_more ? (MSG_MORE | MSG_NOSIGNAL) : MSG_NOSIGNAL);
+        send_all(&buffer[0], sizeof(length), msg_more ? (MSG_MORE | MSG_NOSIGNAL) : MSG_NOSIGNAL);
     }
+}
+
+bool stream_socket::send_all(const void* data, std::size_t length, int flags) const {
+    const auto* p = static_cast<const char*>(data);
+    while (length > 0) {
+        auto sent = ::send(socket_, p, length, flags);
+        if (sent < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            VLOG_LP(log_debug) << "send() failed, errno = " << errno;
+            return false;  // the disconnection is detected by await()
+        }
+        p += sent;  // NOLINT
+        length -= static_cast<std::size_t>(sent);
+    }
+    return true;
 }
 
 void stream_socket::release_slot(unsigned int slot) {
