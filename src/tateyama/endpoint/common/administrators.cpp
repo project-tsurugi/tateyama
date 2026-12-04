@@ -48,6 +48,9 @@ bool administrators::is_administrator(std::string_view name) const noexcept {
 std::string administrators::administrator_names(const std::shared_ptr<api::configuration::whole>& cfg) {
     if (cfg) {
         auto* section = cfg->get_section("authentication");
+        if (!section) {
+            throw std::runtime_error("cannot find authentication section in tsurugi.ini");
+        }
         if (auto enabled_opt = section->get<bool>("enabled"); enabled_opt) {
             if (enabled_opt.value()) {
                 if (auto names_opt = section->get<std::string>("administrators"); names_opt) {
