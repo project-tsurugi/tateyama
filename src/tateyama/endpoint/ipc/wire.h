@@ -1212,7 +1212,7 @@ public:
             return rtnv;
         } catch (std::runtime_error &ex) {
             entry.reuse();
-            throw ex;
+            throw;
         }
     }
     bool check(std::size_t sid) {
