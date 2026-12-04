@@ -184,6 +184,14 @@ stream_socket::await_result stream_socket::await(unsigned char& info, std::uint1
             }
             return await_result::timeout;
         }
+        if (!(fds_[0].revents & POLLIN)) {  // NOLINT
+            // without POLLIN, info and slot are not received; do not handle them as a message
+            if (fds_[0].revents & (POLLHUP | POLLERR | POLLNVAL)) {  // NOLINT
+                VLOG_LP(log_trace) << "socket is closed or in error, revents = " << fds_[0].revents;  // NOLINT
+                return await_result::socket_closed;
+            }
+            continue;
+        }
         if (fds_[0].revents & POLLIN) {  // NOLINT
             if (!recv(reinterpret_cast<char*>(&info), 1)) {  // NOLINT
                 VLOG_LP(log_trace) << "socket is closed by the client";
