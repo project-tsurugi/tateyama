@@ -192,7 +192,7 @@ public:
     }
 
     void start(environment&) override {}
-    
+
     void shutdown(environment&) override {
         services_ = {};
     }
@@ -310,33 +310,30 @@ public:
 
 ### initialization order
 
-* 各 component は以下の順に高い優先度が付けられる
+* 各 component はその種類ごとに以下の順に高い優先度が付けられる
   1. resource
   2. service
   3. end point
+* component の種類 (resource, service, end point) ごとに、リポジトリへの登録順に高い優先度が付けられる
+  * 異なる種類の component 間では種類の優先度を適用する
 * 各ライフサイクルへの推移は以下の順序で行われる
   * `-> ready` - 優先度が高いものから順に
   * `-> activated` - 優先度が高いものから順に
   * `-> deactivated` - 優先度が低いものから順に
   * `-> disposed` - 優先度が低いものから順に
-* なお、resource, service, end point 内でも優先順位を決めておく
-  * 例えば、 sharksfin とそれを decorate した resource がある場合、前者の優先度を高く設定する必要がある
-  * これは、「 `repository` に追加した順に優先度が高い」などの規則を決めておけばよい
 * これらの規則により、 `service`, `endpoint` に先立って `resource` の準備が整っていることが保証される
+  * また、同じ種類間で依存関係がある場合、依存先を先に登録し、依存元を後に登録することで、依存先を先に準備できる
 * なお、tateyamaでは component 間の細かな **依存関係の制御を行わない**
   * component A から B への依存がある場合、 B を A より高い優先度に配置することで、先に初期化処理が行われていることを保証する
 
-### service provider interface
+### additional components
 
-* コンポーネントを外部から追加するために、service provider interface (SPI) を用意する
-* 以下のようにコンポーネントを追加する
-  * 以下の関数を提供する `.so` を作成する (必要なものだけ用意すればいい)
-    * `extern "C" void create_resources(std::function<void(std::shared_ptr<resource>)>);`
-    * `extern "C" void create_services(std::function<void(std::shared_ptr<service>)>);`
-    * `extern "C" void create_endpoints(std::function<void(std::shared_ptr<endpoint>)>);`
-  * 上記 `.so` ファイルを特定のディレクトリに配備する
-  * 設定ファイルに上記ディレクトリの位置を記載する (`libexec/tateyama-x.y.z/components` 辺り?)
-* 上記コンポーネントは `dlopen()`, `dlsym()` 経由で入手できる
+* 外部の component を Tateyama に登録するには、[Tateyama 追加コンポーネント機構] を利用する
+* 追加コンポーネントは同じ種類の組み込みの標準コンポーネントよりも優先度が低く、component の種類ごとに [initialization order](#initialization-order) に従って初期化される
+  * 内部的には、標準コンポーネントの登録後に追加コンポーネントを登録する
+* 詳細は [別文書][Tateyama 追加コンポーネント機構] を参照
+
+[Tateyama 追加コンポーネント機構]: ./additional-components-ja.md
 
 ### bootstrap mode
 
@@ -385,7 +382,7 @@ tateyama-bootstrap \
   | その他 | `maintenance_standalone` |
 * 各モードについて、それぞれ以下のように実行する
   * 初期化
-    * 各コンポーネントのオブジェクトを生成する (SPI経由含む)
+    * 各コンポーネントのオブジェクトを生成する ([追加コンポーネント](#additional-components)を含む)
   * 準備
     * 各コンポーネントを `-> ready -> activate` の順に遷移させる
   * 本体
