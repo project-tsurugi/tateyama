@@ -44,6 +44,7 @@
 #include <tateyama/grpc/distributed_query/catalog_service.h>
 #include <tateyama/grpc/distributed_query/service_adapter.h>
 #include <tateyama/grpc/server_resource.h>
+#include "tateyama/grpc/server_endpoint.h"
 #include <tateyama/proto/distributed_query/remote_catalog.grpc.pb.h>
 #include <tateyama/test_utils/utility.h>
 
@@ -1486,6 +1487,7 @@ protected:
             server_->add_resource(std::make_shared<tateyama::grpc::grpc_server_resource>());
             server_->add_resource(std::make_shared<service_adapter>());
             server_->add_resource(std::make_shared<fail_once_setup_resource>());
+            server_->add_endpoint(std::make_shared<tateyama::grpc::grpc_server_endpoint>());
         } else {
             framework::add_core_components(*server_);
         }

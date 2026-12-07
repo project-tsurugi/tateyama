@@ -38,6 +38,7 @@
 #include "tateyama/grpc/server_resource.h"
 #include <tateyama/grpc/blob_relay/service_adapter.h>
 #include <tateyama/grpc/distributed_query/service_adapter.h>
+#include "tateyama/grpc/server_endpoint.h"
 #endif
 
 namespace tateyama::test_utils {
@@ -65,6 +66,9 @@ namespace tateyama::test_utils {
         svr.add_service(std::make_shared<tateyama::system::service::system_service_bridge>());
         svr.add_service(std::make_shared<tateyama::blob_relay_privilege::service::blob_relay_privilege>());
 
+#ifdef ENABLE_GRPC
+        svr.add_endpoint(std::make_shared<grpc::grpc_server_endpoint>());
+#endif
         svr.add_endpoint(std::make_shared<tateyama::framework::ipc_endpoint>());
     }
 }

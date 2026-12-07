@@ -62,7 +62,13 @@ public:
      */
     resource_impl() = default;
 
+    [[nodiscard]] bool enabled() const noexcept;
+
     void add_service(::grpc::Service* service);
+
+    bool start_server();
+
+    void stop_server();
 
 private:
     std::unique_ptr<tateyama_grpc_server> grpc_server_{};
@@ -76,6 +82,8 @@ private:
     bool grpc_enabled_{};
     bool grpc_secure_{};
     bool started_{};
+    bool stopped_{};
+    bool failed_{};
 };
 
 } // namespace
