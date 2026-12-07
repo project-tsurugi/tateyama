@@ -53,4 +53,12 @@ void grpc_server_resource::add_service(::grpc::Service* service) {
     impl_->add_service(service);
 }
 
+bool grpc_server_resource::start_server() {
+    return impl_->start_server();
+}
+
+void grpc_server_resource::stop_server() {
+    impl_->stop_server();
+}
+
 }

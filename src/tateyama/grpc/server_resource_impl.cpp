@@ -14,11 +14,13 @@
  * limitations under the License.
  */
 
+#include <algorithm>
 #include <fstream>
 
 #include <glog/logging.h>
 
 #include <tateyama/logging.h>
+#include <tateyama/logging_helper.h>
 #include <tateyama/utils/boolalpha.h>
 #include "logging.h"
 
@@ -81,8 +83,21 @@ bool resource_impl::setup(environment& env) {
 }
 
 bool resource_impl::start(environment&) {
+    // starting the gRPC server is left to another component, so this does nothing
+    return true;
+}
+
+bool resource_impl::start_server() {
+    if (started_) {
+        if (failed_ || stopped_) {
+            LOG(ERROR) << "the gRPC server cannot be started again after it stopped or failed to start";
+            return false;
+        }
+        return true;
+    }
     started_ = true;
     if (grpc_enabled_) {
+        LOG_LP(INFO) << "starting the gRPC server after all resources and services have started";
         try {
             grpc_server_ = std::make_unique<tateyama_grpc_server>(grpc_listen_address_, services_, sync_, grpc_secure_, fullchain_crt_, server_key_);
 
@@ -95,10 +110,12 @@ bool resource_impl::start(environment&) {
             if (server_status != tateyama_grpc_server::status::no_service &&
                 server_status != tateyama_grpc_server::status::working) {
                 LOG(ERROR) << "fail to launch gRPC server";
+                failed_ = true;
                 return false;
             }
         } catch (std::runtime_error &ex) {
             LOG(ERROR) << ex.what();
+            failed_ = true;
             return false;
         }
     }
@@ -106,8 +123,22 @@ bool resource_impl::start(environment&) {
 }
 
 bool resource_impl::shutdown(environment&) {
+    // defensively stop the gRPC server, in case another component has not stopped it
+    stop_server();
+    return true;
+}
+
+void resource_impl::stop_server() {
+    // nothing to stop if the server has not been started (e.g. shutdown after a failed setup), or already stopped
+    if (! started_ || stopped_) {
+        return;
+    }
+    stopped_ = true;
     if (grpc_enabled_) {
         if (grpc_server_) {
+            if (grpc_server_->get_status() == tateyama_grpc_server::status::working) {
+                LOG_LP(INFO) << "stopping the gRPC server before shutting down services and resources";
+            }
             grpc_server_->request_shutdown();
         }
 
@@ -115,7 +146,6 @@ bool resource_impl::shutdown(environment&) {
             grpc_server_thread_.join();
         }
     }
-    return true;
 }
 
 resource_impl::~resource_impl() {
@@ -129,6 +159,11 @@ bool resource_impl::enabled() const noexcept {
 void resource_impl::add_service(::grpc::Service* service) {
     if (started_) {
         throw std::runtime_error("The gRPC server has already started");
+    }
+    // ignore the same service added again, e.g. by setup() or start() retried after another component failed
+    // before the gRPC server started
+    if (std::find(services_.begin(), services_.end(), service) != services_.end()) {
+        return;
     }
     services_.emplace_back(service);
 }
