@@ -62,6 +62,8 @@ public:
      */
     resource_impl() = default;
 
+    [[nodiscard]] bool enabled() const noexcept;
+
     void add_service(::grpc::Service* service);
 
 private:

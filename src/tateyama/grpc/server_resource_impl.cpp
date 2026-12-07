@@ -122,6 +122,10 @@ resource_impl::~resource_impl() {
     VLOG(log_info) << "/:tateyama:lifecycle:component:<dtor> " << grpc_server_resource::component_label;
 };
 
+bool resource_impl::enabled() const noexcept {
+    return grpc_enabled_;
+}
+
 void resource_impl::add_service(::grpc::Service* service) {
     if (started_) {
         throw std::runtime_error("The gRPC server has already started");

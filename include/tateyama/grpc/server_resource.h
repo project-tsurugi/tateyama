@@ -38,6 +38,12 @@ public:
     grpc_server_resource();
     
     /**
+     * @brief returns whether the gRPC server is enabled in the configuration.
+     * @return the value of `grpc_server.enabled`, or `false` before setup()
+     */
+    [[nodiscard]] bool enabled() const noexcept;
+
+    /**
       * @brief add a service to the gRPC server..
       * @param service the service to be registered
       * @throw std::runtime_error if gRPC server is already started
