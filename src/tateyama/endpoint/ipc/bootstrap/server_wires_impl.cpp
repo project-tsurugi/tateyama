@@ -53,7 +53,7 @@ void server_wire_container_impl::resultset_wire_container_impl::annex::notify() 
     cnd_chunks_.notify_one();
 }
 
-bool server_wire_container_impl::resultset_wire_container_impl::annex::transfer(tateyama::common::wire::shm_resultset_wire* wire, bool& released) {
+bool server_wire_container_impl::resultset_wire_container_impl::annex::transfer(tateyama::common::wire::shm_resultset_wire* wire, const std::atomic_bool& released) {
     while (!exhausted()) {
         std::unique_lock<std::mutex> lock(mtx_chunks_);
         if (chunks_.empty() && !full_ && !released) {
@@ -205,7 +205,7 @@ server_wire_container_impl::resultset_wires_container_impl::resultset_wires_cont
         throw std::runtime_error(ex.what());
     } catch (std::exception &ex) {
         LOG_LP(ERROR) << "running out of boost managed shared memory";
-        throw ex;
+        throw;
     }
 }
 
@@ -249,12 +249,12 @@ tateyama::endpoint::ipc::server_wire_container::unq_p_resultset_wire_conteiner s
     } catch(const boost::interprocess::interprocess_exception& ex) {
         throw std::runtime_error(ex.what());
     } catch(const std::runtime_error& ex) {
-        throw ex;
+        throw;
     } catch(const std::out_of_range& ex) {
-        throw ex;
+        throw;
     } catch (const std::exception &ex) {
         LOG_LP(ERROR) << "unknown error in resultset_wires_container_impl::acquire: " << ex.what();
-        throw ex;
+        throw;
     }
 }
 
@@ -268,6 +268,8 @@ bool server_wire_container_impl::resultset_wires_container_impl::is_closed() {
 }
 
 bool server_wire_container_impl::resultset_wires_container_impl::is_disposable() {
+    // released_writers_ is added to by add_released_writer() in the threads of the service
+    std::unique_lock<std::mutex> lock(mtx_released_writers_);
     for (auto&& e : released_writers_) {
         if (!e->is_disposable()) {
             return false;

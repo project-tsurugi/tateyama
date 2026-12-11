@@ -24,25 +24,22 @@ stream_listener::stream_listener(tateyama::framework::environment& env)
       stream_metrics_(env) {
     auto endpoint_config = cfg_->get_section("stream_endpoint");
     if (endpoint_config == nullptr) {
-        LOG_LP(ERROR) << "cannot find stream_endpoint section in the configuration";
-        exit(1);
+        throw std::runtime_error("cannot find stream_endpoint section in the configuration");
     }
     auto port_opt = endpoint_config->get<int>("port");
     if (!port_opt) {
-        LOG_LP(ERROR) << "cannot port at the section in the configuration";
-        exit(1);
+        throw std::runtime_error("cannot find port at the stream_endpoint section in the configuration");
     }
     auto port = port_opt.value();
     auto threads_opt = endpoint_config->get<std::size_t>("threads");
     if (!threads_opt) {
-        LOG_LP(ERROR) << "cannot find thread_pool_size at the section in the configuration";
-        exit(1);
+        throw std::runtime_error("cannot find threads at the stream_endpoint section in the configuration");
     }
     auto threads = threads_opt.value();
 
     auto allow_blob_privileged_opt = endpoint_config->get<bool>("allow_blob_privileged");
     if (!allow_blob_privileged_opt) {
-        throw std::runtime_error("cannot find allow_blob_privileged at the ipc_endpoint section in the configuration");
+        throw std::runtime_error("cannot find allow_blob_privileged at the stream_endpoint section in the configuration");
     }
     auto allow_blob_privileged = allow_blob_privileged_opt.value();
     VLOG_LP(log_debug) << "allow_blob_privileged = " << utils::boolalpha(allow_blob_privileged);
@@ -77,12 +74,12 @@ stream_listener::stream_listener(tateyama::framework::environment& env)
         if (enable_timeout) {
             auto refresh_timeout_opt = session_config->get<std::size_t>("refresh_timeout");
             if (!refresh_timeout_opt) {
-                throw std::runtime_error("cannot find thread_pool_size at the session section in the configuration");
+                throw std::runtime_error("cannot find refresh_timeout at the session section in the configuration");
             }
             auto refresh_timeout = refresh_timeout_opt.value();
             auto max_refresh_timeout_opt = session_config->get<std::size_t>("max_refresh_timeout");
             if (!max_refresh_timeout_opt) {
-                throw std::runtime_error("cannot find thread_pool_size at the session section in the configuration");
+                throw std::runtime_error("cannot find max_refresh_timeout at the session section in the configuration");
             }
             auto  max_refresh_timeout = max_refresh_timeout_opt.value();
             conf_.set_timeout(refresh_timeout, max_refresh_timeout);
@@ -109,7 +106,7 @@ stream_listener::stream_listener(tateyama::framework::environment& env)
 
     }
 
-    LOG(INFO) << tateyama::endpoint::common::ipc_endpoint_config_prefix
+    LOG(INFO) << tateyama::endpoint::common::stream_endpoint_config_prefix
               << "allow_blob_privileged: " << utils::boolalpha(allow_blob_privileged) << std::noboolalpha << ", "
               << "whether permission to handle blobs in privileged mode is granted or not.";
 }
@@ -140,11 +137,15 @@ void stream_listener::operator()() {
         DVLOG_LP(log_trace) << "created session stream: " << session_id_;
         std::size_t index = 0;
         bool found = false;
-        for (; index < workers_.size() ; index++) {
-            auto& worker = workers_.at(index);
-            if (!worker) {
-                found = true;
-                break;
+        {
+            // worker threads empty their own entries under mtx_workers_ when they finish
+            std::unique_lock<std::mutex> lock(mtx_workers_);
+            for (; index < workers_.size() ; index++) {
+                auto& worker = workers_.at(index);
+                if (!worker) {
+                    found = true;
+                    break;
+                }
             }
         }
         if (!found) {
@@ -159,7 +160,7 @@ void stream_listener::operator()() {
                     try {
                         worker->run();
                     } catch(std::exception &ex) {
-                        LOG(ERROR) << "ipc_endpoint worker thread got an exception: " << ex.what();
+                        LOG(ERROR) << "stream_endpoint worker thread got an exception: " << ex.what();
                     }
                 });
                 LOG_LP(INFO) << "the number of sessions exceeded the limit (" << workers_.size() << ")";
@@ -180,7 +181,7 @@ void stream_listener::operator()() {
                     try {
                         worker->run();
                     } catch(std::exception &ex) {
-                        LOG(ERROR) << "ipc_endpoint worker thread got an exception: " << ex.what();
+                        LOG(ERROR) << "stream_endpoint worker thread got an exception: " << ex.what();
                     }
                     worker->dispose_session_store();
                     {

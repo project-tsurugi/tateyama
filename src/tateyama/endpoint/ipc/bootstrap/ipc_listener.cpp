@@ -39,7 +39,7 @@ ipc_listener::ipc_listener(tateyama::framework::environment& env)
 
     auto threads_opt = endpoint_config->get<std::size_t>("threads");
     if (!threads_opt) {
-        throw std::runtime_error("cannot find thread_pool_size at the ipc_endpoint section in the configuration");
+        throw std::runtime_error("cannot find threads at the ipc_endpoint section in the configuration");
     }
     auto threads = threads_opt.value();
 
@@ -96,7 +96,7 @@ ipc_listener::ipc_listener(tateyama::framework::environment& env)
               << "threads: " << threads << ", "
               << "the number of maximum sessions.";
     LOG(INFO) << tateyama::endpoint::common::ipc_endpoint_config_prefix
-              << "datachannel_buffer_size: " << datachannel_buffer_size_ << ", "
+              << "datachannel_buffer_size: " << (datachannel_buffer_size_ / 1024) << ", "
               << "datachannel_buffer_size in KB.";
     LOG(INFO) << tateyama::endpoint::common::ipc_endpoint_config_prefix
               << "max_datachannel_buffers: " << max_datachannel_buffers_ << ", "

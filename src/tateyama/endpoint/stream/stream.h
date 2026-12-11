@@ -241,7 +241,7 @@ private:
     std::size_t slot_size_{SLOT_SIZE};
     std::string connection_info_{};
     std::mutex mutex_{};
-    std::mutex slot_mutex_{};
+    mutable std::mutex slot_mutex_{};  // guards sending_, which change_slot_size() may reallocate
     connection_socket* envelope_;
 
     await_result await(unsigned char& info, std::uint16_t& slot, std::string& payload);
@@ -252,6 +252,11 @@ private:
 
     void send_response(unsigned char info, std::uint16_t slot, std::string_view payload, bool force = false);
     void send_payload(std::string_view payload, bool msg_more = false) const;
+    /**
+     * @brief send all the given data to the socket, resending the rest on a partial send or an interruption by a signal
+     * @return true if all the data has been sent, false on an error
+     */
+    bool send_all(const void* data, std::size_t length, int flags) const;
 
     void release_slot(unsigned int slot);
 };
@@ -290,9 +295,9 @@ public:
      */
     explicit connection_socket(std::uint32_t port);  // for tests
     /**
-     * @brief Destruct the object.
+     * @brief Destruct the object, closing the listening socket (unless closed by close()) and the pipe.
      */
-    ~connection_socket() = default;
+    ~connection_socket();
 
     /**
      * @brief Copy and move constructers are deleted.
@@ -325,6 +330,7 @@ public:
 private:
     int socket_;
     int pair_[2]{};  // NOLINT
+    mutable bool socket_closed_{};
     fd_set fds_{};
 
     std::size_t socket_limit_;

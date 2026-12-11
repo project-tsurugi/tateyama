@@ -50,6 +50,11 @@ void worker_common::invoke(std::function<void(void)> func) {
 }
 
 bool worker_common::is_terminated() const {
+    // future_ has no shared state until invoke() is called, and wait_for() on it throws std::future_error.
+    // The listener may call this (e.g. through print_diagnostic()) between the creation of a worker and invoke().
+    if (!future_.valid()) {
+        return false;
+    }
     return future_.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
 }
 

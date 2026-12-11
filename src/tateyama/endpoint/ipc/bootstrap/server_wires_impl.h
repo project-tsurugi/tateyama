@@ -88,7 +88,7 @@ public:
              * @param released the flag that becomes true when the writer has been released
              * @return true if the transfer of this annex has finished, false if the wire has been closed by the client
              */
-            bool transfer(tateyama::common::wire::shm_resultset_wire* wire, bool& released);
+            bool transfer(tateyama::common::wire::shm_resultset_wire* wire, const std::atomic_bool& released);
             /**
              * @brief check whether this annex is full and all of its data has been transferred
              * @return true if this annex is full and all of its data has been transferred
@@ -169,7 +169,7 @@ public:
         bool annex_mode_{};
         std::atomic_bool thread_invoked_{};
         std::atomic_bool thread_active_{};
-        bool released_{};
+        std::atomic_bool released_{};  // set under mtx_queue_, and read by transfer() under the mutex of the annex
 
         mutable std::mutex mtx_queue_{};
         mutable std::condition_variable cnd_queue_{};

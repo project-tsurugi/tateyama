@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <cerrno>
 #include <iostream>
 
 #include "stream.h"
@@ -72,8 +73,11 @@ void stream_socket::send(std::uint16_t slot, std::string_view payload, bool body
 }
 
 void stream_socket::send_result_set_hello(std::uint16_t slot, std::string_view name) {  // for RESPONSE_RESULT_SET_HELLO
-    if (sending_.at(slot) != sending_status::sending) {
-        sending_.at(slot) = sending_status::sending;
+    {
+        std::unique_lock<std::mutex> lock(slot_mutex_);
+        if (sending_.at(slot) != sending_status::sending) {
+            sending_.at(slot) = sending_status::sending;
+        }
     }
     VLOG_LP(log_trace)  << "<-- RESPONSE_RESULT_SET_HELLO " << static_cast<std::uint32_t>(slot) << ", " << name;
     send_response(RESPONSE_RESULT_SET_HELLO, slot, name);
@@ -90,13 +94,28 @@ void stream_socket::send_session_bye_ok() {  // for RESPONSE_SESSION_BYE_OK
 }
 
 void stream_socket::send(std::uint16_t slot, unsigned char writer, std::string_view payload) { // for RESPONSE_RESULT_SET_PAYLOAD
-    if (sending_.at(slot) != sending_status::sending) {
-        if (sending_.at(slot) == sending_status::closed) {
-            VLOG_LP(log_trace) << " == send early eor to the client as client closed the result set " << static_cast<std::uint32_t>(slot) << ", " << static_cast<std::uint32_t>(writer);
-            send_result_set_delimiter(slot, writer);
-            send_result_set_bye(slot);
+    bool early_eor{};
+    {
+        std::unique_lock<std::mutex> lock(slot_mutex_);
+        if (auto status = sending_.at(slot); status != sending_status::sending) {
+            if (status != sending_status::closed) {
+                return;
+            }
             sending_.at(slot) = sending_status::finished;
+            early_eor = true;
         }
+    }
+    if (early_eor) {
+        VLOG_LP(log_trace) << " == send early eor to the client as client closed the result set " << static_cast<std::uint32_t>(slot) << ", " << static_cast<std::uint32_t>(writer);
+        {
+            // the delimiter consists of several sends, which must not be interleaved with other messages
+            std::unique_lock<std::mutex> lock(mutex_);
+            if (session_closed_) {
+                return;
+            }
+            send_result_set_delimiter(slot, writer);
+        }
+        send_result_set_bye(slot);  // takes mutex_ by itself
         return;
     }
     VLOG_LP(log_trace) << (!payload.empty() ? "<-- RESPONSE_RESULT_SET_PAYLOAD " : "<-- RESPONSE_RESULT_SET_COMMIT ") << static_cast<std::uint32_t>(slot) << ", " << static_cast<std::uint32_t>(writer);
@@ -108,12 +127,12 @@ void stream_socket::send(std::uint16_t slot, unsigned char writer, std::string_v
         char buffer[sizeof(std::uint16_t)];  // NOLINT
         unsigned char info = RESPONSE_RESULT_SET_PAYLOAD;
 
-        ::send(socket_, &info, 1, MSG_MORE | MSG_NOSIGNAL);
+        send_all(&info, 1, MSG_MORE | MSG_NOSIGNAL);
 
         buffer[0] = slot & 0xff;  // NOLINT
         buffer[1] = (slot / 0x100) & 0xff;  // NOLINT
-        ::send(socket_, &buffer[0], sizeof(std::uint16_t), MSG_MORE | MSG_NOSIGNAL);
-        ::send(socket_, &writer, 1, MSG_MORE | MSG_NOSIGNAL);
+        send_all(&buffer[0], sizeof(std::uint16_t), MSG_MORE | MSG_NOSIGNAL);
+        send_all(&writer, 1, MSG_MORE | MSG_NOSIGNAL);
 
         send_payload(payload, true);
     }
@@ -121,22 +140,22 @@ void stream_socket::send(std::uint16_t slot, unsigned char writer, std::string_v
     send_result_set_delimiter(slot, writer);
 }
 
-void stream_socket::send_result_set_delimiter(std::uint16_t slot, unsigned char writer) const {
+void stream_socket::send_result_set_delimiter(std::uint16_t slot, unsigned char writer) const {  // a support function, assumes caller hold lock
     char buffer[sizeof(std::uint32_t)];  // NOLINT
     unsigned char info = RESPONSE_RESULT_SET_PAYLOAD;
 
-    ::send(socket_, &info, 1, MSG_MORE | MSG_NOSIGNAL);
+    send_all(&info, 1, MSG_MORE | MSG_NOSIGNAL);
 
     buffer[0] = slot & 0xff;  // NOLINT
     buffer[1] = (slot / 0x100) & 0xff;  // NOLINT
-    ::send(socket_, &buffer[0], sizeof(std::uint16_t), MSG_MORE | MSG_NOSIGNAL);
-    ::send(socket_, &writer, 1, MSG_MORE | MSG_NOSIGNAL);
+    send_all(&buffer[0], sizeof(std::uint16_t), MSG_MORE | MSG_NOSIGNAL);
+    send_all(&writer, 1, MSG_MORE | MSG_NOSIGNAL);
 
     buffer[0] = 0;  // NOLINT
     buffer[1] = 0;  // NOLINT
     buffer[2] = 0;  // NOLINT
     buffer[3] = 0;  // NOLINT
-    ::send(socket_, &buffer[0], sizeof(std::uint32_t), MSG_NOSIGNAL);
+    send_all(&buffer[0], sizeof(std::uint32_t), MSG_NOSIGNAL);
 }
 
 void stream_socket::close() {
@@ -161,6 +180,7 @@ std::string_view stream_socket::connection_info() const {
 }
 
 bool stream_socket::is_sending(std::uint16_t slot) const {
+    std::unique_lock<std::mutex> lock(slot_mutex_);
     return sending_.at(slot) == sending_status::sending;
 }
 
@@ -183,8 +203,16 @@ stream_socket::await_result stream_socket::await(unsigned char& info, std::uint1
             }
             return await_result::timeout;
         }
+        if (!(fds_[0].revents & POLLIN)) {  // NOLINT
+            // without POLLIN, info and slot are not received; do not handle them as a message
+            if (fds_[0].revents & (POLLHUP | POLLERR | POLLNVAL)) {  // NOLINT
+                VLOG_LP(log_trace) << "socket is closed or in error, revents = " << fds_[0].revents;  // NOLINT
+                return await_result::socket_closed;
+            }
+            continue;
+        }
         if (fds_[0].revents & POLLIN) {  // NOLINT
-            if (auto size_i = ::recv(socket_, &info, 1, 0); size_i == 0) {
+            if (!recv(reinterpret_cast<char*>(&info), 1)) {  // NOLINT
                 VLOG_LP(log_trace) << "socket is closed by the client";
                 return await_result::socket_closed;
             }
@@ -265,16 +293,17 @@ bool stream_socket::recv(std::string& payload) {
 }
 
 bool stream_socket::recv(char* to, const std::size_t size) {  // NOLINT
-    auto received = ::recv(socket_, to, size, 0);
-    if (received == 0) {
-        return false;
-    }
-    while (received < static_cast<std::int64_t>(size)) {
+    std::size_t received{};
+    while (received < size) {
         auto s = ::recv(socket_, to + received, size - received, 0);  // NOLINT
-        if (s == 0) {
-            return false;
+        if (s > 0) {
+            received += static_cast<std::size_t>(s);
+            continue;
         }
-        received += s;
+        if (s < 0 && errno == EINTR) {
+            continue;
+        }
+        return false;  // closed by the client (0), or an error such as ECONNRESET (-1)
     }
     return true;
 }
@@ -285,10 +314,10 @@ void stream_socket::send_response(unsigned char info, std::uint16_t slot, std::s
     if (session_closed_ && !force) {
         return;
     }
-    ::send(socket_, &info, 1, MSG_NOSIGNAL);
+    send_all(&info, 1, MSG_NOSIGNAL);
     buffer[0] = slot & 0xff;  // NOLINT
     buffer[1] = (slot / 0x100) & 0xff;  // NOLINT
-    ::send(socket_, &buffer[0], sizeof(std::uint16_t), MSG_MORE | MSG_NOSIGNAL);
+    send_all(&buffer[0], sizeof(std::uint16_t), MSG_MORE | MSG_NOSIGNAL);
     send_payload(payload);
 }
 
@@ -300,14 +329,32 @@ void stream_socket::send_payload(std::string_view payload, bool msg_more) const 
     buffer[2] = (length / 0x10000) & 0xff;  // NOLINT
     buffer[3] = (length / 0x1000000) & 0xff;  // NOLINT
     if (length > 0) {
-        ::send(socket_, &buffer[0], sizeof(length), MSG_MORE | MSG_NOSIGNAL);
-        ::send(socket_, payload.data(), length, msg_more ? (MSG_MORE | MSG_NOSIGNAL) : MSG_NOSIGNAL);
+        send_all(&buffer[0], sizeof(length), MSG_MORE | MSG_NOSIGNAL);
+        send_all(payload.data(), length, msg_more ? (MSG_MORE | MSG_NOSIGNAL) : MSG_NOSIGNAL);
     } else {
-        ::send(socket_, &buffer[0], sizeof(length), msg_more ? (MSG_MORE | MSG_NOSIGNAL) : MSG_NOSIGNAL);
+        send_all(&buffer[0], sizeof(length), msg_more ? (MSG_MORE | MSG_NOSIGNAL) : MSG_NOSIGNAL);
     }
 }
 
+bool stream_socket::send_all(const void* data, std::size_t length, int flags) const {
+    const auto* p = static_cast<const char*>(data);
+    while (length > 0) {
+        auto sent = ::send(socket_, p, length, flags);
+        if (sent < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            VLOG_LP(log_debug) << "send() failed, errno = " << errno;
+            return false;  // the disconnection is detected by await()
+        }
+        p += sent;  // NOLINT
+        length -= static_cast<std::size_t>(sent);
+    }
+    return true;
+}
+
 void stream_socket::release_slot(unsigned int slot) {
+    std::unique_lock<std::mutex> lock(slot_mutex_);
     if (sending_.at(slot) != sending_status::sending) {
         LOG_LP(ERROR) << "slot " << slot << " is already not sending";
         return;
@@ -324,6 +371,12 @@ connection_socket::connection_socket(std::uint32_t port, std::size_t timeout, st
 
     // create a socket
     socket_ = ::socket(AF_INET, SOCK_STREAM, 0);
+    if (socket_ < 0) {
+        auto error_number = errno;
+        ::close(pair_[0]);
+        ::close(pair_[1]);
+        throw std::runtime_error("cannot create a socket, errno = " + std::to_string(error_number));
+    }
     const int enable = 1;
     if (setsockopt(socket_, SOL_SOCKET, SO_REUSEADDR, &enable, sizeof(enable)) < 0) {
         LOG_LP(ERROR) << "setsockopt() fail";
@@ -335,6 +388,10 @@ connection_socket::connection_socket(std::uint32_t port, std::size_t timeout, st
     socket_address.sin_port = htons(port);
     socket_address.sin_addr.s_addr = INADDR_ANY;
     if (bind(socket_, (struct sockaddr *) &socket_address, sizeof(socket_address)) != 0) {  // NOLINT
+        // the destructor does not run when the constructor throws
+        ::close(socket_);
+        ::close(pair_[0]);
+        ::close(pair_[1]);
         throw std::runtime_error("bind error, probably another server is running on the same port");
     }
     // listen the port
@@ -359,7 +416,13 @@ std::unique_ptr<stream_socket> connection_socket::accept(const std::function<voi
             FD_SET(socket_, &fds_);  // NOLINT
         }
         FD_SET(pair_[0], &fds_);  // NOLINT
-        if (auto rv = select(((pair_[0] > socket_) ? pair_[0] : socket_) + 1, &fds_, nullptr, nullptr, &tv); rv == 0) {
+        if (auto rv = select(((pair_[0] > socket_) ? pair_[0] : socket_) + 1, &fds_, nullptr, nullptr, &tv); rv <= 0) {
+            if (rv < 0) {
+                if (errno != EINTR) {
+                    throw std::runtime_error("select error, errno = " + std::to_string(errno));
+                }
+                continue;  // the fd_set is undefined on an error; retry
+            }
             cleanup();
             continue;
         }
@@ -392,8 +455,17 @@ void connection_socket::request_terminate() {
     }
 }
 
+connection_socket::~connection_socket() {
+    close();
+    ::close(pair_[0]);
+    ::close(pair_[1]);
+}
+
 void connection_socket::close() const {
-    ::close(socket_);
+    if (!socket_closed_) {
+        ::close(socket_);
+        socket_closed_ = true;
+    }
 }
 
 bool connection_socket::is_socket_available() {

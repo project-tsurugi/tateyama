@@ -14,12 +14,23 @@
  * limitations under the License.
  */
 
+#include <stdexcept>
+
 #include "stream_metrics.h"
 
 namespace tateyama::endpoint::stream::metrics {
 
+// the metrics store of the metrics resource, which must have been registered to the environment
+static tateyama::metrics::metrics_store& metrics_store_of(tateyama::framework::environment& env) {
+    auto bridge = env.resource_repository().find<::tateyama::metrics::resource::bridge>();
+    if (!bridge) {
+        throw std::runtime_error("cannot find the metrics resource");
+    }
+    return bridge->metrics_store();
+}
+
 stream_metrics::stream_metrics(tateyama::framework::environment& env)
-    : metrics_store_(env.resource_repository().find<::tateyama::metrics::resource::bridge>()->metrics_store()),
+    : metrics_store_(metrics_store_of(env)),
       session_count_(metrics_store_.register_item(session_count_metadata_))
       {
 }

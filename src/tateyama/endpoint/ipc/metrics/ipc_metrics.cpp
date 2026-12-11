@@ -14,9 +14,20 @@
  * limitations under the License.
  */
 
+#include <stdexcept>
+
 #include "ipc_metrics.h"
 
 namespace tateyama::endpoint::ipc::metrics {
+
+// the metrics store of the metrics resource, which must have been registered to the environment
+static tateyama::metrics::metrics_store& metrics_store_of(tateyama::framework::environment& env) {
+    auto bridge = env.resource_repository().find<::tateyama::metrics::resource::bridge>();
+    if (!bridge) {
+        throw std::runtime_error("cannot find the metrics resource");
+    }
+    return bridge->metrics_store();
+}
 
 void ipc_metrics::session_count_aggregator::add(tateyama::metrics::metrics_metadata const&, double value) {
     value_ += value;
@@ -42,7 +53,7 @@ tateyama::metrics::metrics_aggregator::result_type ipc_metrics::ipc_memory_aggre
 }
 
 ipc_metrics::ipc_metrics(tateyama::framework::environment& env)
-    : metrics_store_(env.resource_repository().find<::tateyama::metrics::resource::bridge>()->metrics_store()),
+    : metrics_store_(metrics_store_of(env)),
       session_count_slot_(metrics_store_.register_item(tateyama::metrics::metrics_metadata{"ipc_session_count"s, "number of active ipc sessions"s,
                                                                                       std::vector<std::tuple<std::string, std::string>> {},
                                                                                       std::vector<std::string> {"session_count"s, "ipc_buffer_size"s},
