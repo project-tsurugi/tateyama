@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 #pragma once
+#include <takatori/util/stacktrace.h>
+
 #include "tateyama/endpoint/ipc/server_client_base.h"
 
 #include "bench_result.h"

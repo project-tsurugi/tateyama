@@ -19,7 +19,6 @@
 #include <tateyama/framework/resource.h>
 #include <tateyama/framework/environment.h>
 
-#include <sharksfin/api.h>
 #include <limestone/status.h>
 #include <limestone/api/datastore.h>
 

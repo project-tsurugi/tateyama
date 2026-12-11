@@ -127,6 +127,35 @@ foreach(file ${SRCS})
     add_test_executable(${file})
 endforeach()
 
+# additional libraries for additional_components_test
+set(test_component_dir ${CMAKE_CURRENT_BINARY_DIR}/additional_components)
+function (add_test_component name)
+    set(target test_component_${name})
+    add_library(${target} MODULE additional_components/test_component.cpp)
+    # hidden visibility, to make sure that the entry function is exported by its declaration
+    set_target_properties(${target}
+            PROPERTIES
+                PREFIX ""
+                LIBRARY_OUTPUT_DIRECTORY ${test_component_dir}
+                CXX_VISIBILITY_PRESET hidden
+                VISIBILITY_INLINES_HIDDEN ON
+            )
+    target_include_directories(${target} PRIVATE ${CMAKE_BINARY_DIR}/src)
+    target_link_libraries(${target} PRIVATE tateyama-impl)
+    add_dependencies(${target} tateyama_protos)
+    target_compile_definitions(${target} PRIVATE TEST_COMPONENT_NAME="${name}" ${ARGN})
+    add_dependencies(${test_target} ${target})
+endfunction (add_test_component)
+
+add_test_component(a TEST_COMPONENT_ID=1001)
+add_test_component(b TEST_COMPONENT_ID=1002)
+add_test_component(reserved TEST_COMPONENT_ID=100)
+add_test_component(duplicate TEST_COMPONENT_ID=1000)
+add_test_component(ignore TEST_COMPONENT_ID=100 TEST_COMPONENT_IGNORE_FAILURE)
+add_test_component(throw TEST_COMPONENT_ID=1003 TEST_COMPONENT_THROW)
+add_test_component(no_entry TEST_COMPONENT_ID=1004 TEST_COMPONENT_NO_ENTRY)
+target_compile_definitions(${test_target} PRIVATE TEST_COMPONENT_DIR="${test_component_dir}")
+
 if (ENABLE_GRPC)
     # These suites inherit the same listener endpoint and run in separate processes.
     set_tests_properties(distributed_query_service_adapter_test remote_catalog_service_test

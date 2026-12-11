@@ -125,7 +125,7 @@ target_include_directories(${ENGINE}
 
 target_link_libraries(${ENGINE}
         PUBLIC api
-        PUBLIC sharksfin-${SHARKSFIN_IMPLEMENTATION}
+        PRIVATE sharksfin-${SHARKSFIN_IMPLEMENTATION}
         PRIVATE takatori
         PRIVATE limestone
         PRIVATE tbb
@@ -141,6 +141,7 @@ target_link_libraries(${ENGINE}
         PRIVATE rt # for shm
         PRIVATE crypto
         PRIVATE jwt
+        PRIVATE ${CMAKE_DL_LIBS} # for additional components
 )
 
 if (ENABLE_GRPC)
@@ -186,6 +187,7 @@ target_include_directories(tateyama-impl
 target_link_libraries(tateyama-impl
         INTERFACE ${ENGINE}
         INTERFACE takatori
+        INTERFACE sharksfin-${SHARKSFIN_IMPLEMENTATION}
         INTERFACE data-relay-grpc
         INTERFACE tbb
         INTERFACE numa

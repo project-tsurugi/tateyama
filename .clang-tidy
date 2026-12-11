@@ -31,6 +31,7 @@ llvm-*,\
 -llvm-include-order,\
 -llvm-header-guard,\
 -llvm-namespace-comment,\
+-llvm-prefer-static-over-anonymous-namespace,\
 -llvm-qualified-auto,\
 misc-*,\
 -misc-const-correctness,\

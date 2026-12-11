@@ -24,6 +24,8 @@ namespace tateyama::framework {
 
 /**
  * @brief resource component
+ * @details This header uses the sharksfin API, but tateyama does not propagate sharksfin to its users.
+ *     The users of this header must find and link sharksfin by themselves.
  */
 class transactional_kvs_resource : public resource {
 public:

@@ -21,6 +21,8 @@
 #include <string>
 #include <thread>
 
+#include <takatori/util/stacktrace.h>
+
 #include <tateyama/datastore/service/bridge.h>
 
 #include <tateyama/framework/server.h>
