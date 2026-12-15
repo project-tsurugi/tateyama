@@ -196,7 +196,7 @@ install(TARGETS example-component LIBRARY DESTINATION lib)
 
 以下は、追加コンポーネントの既定値のファイルの例である。
 
-`example-component.ini`:
+`example_component.ini`:
 
 ```ini
 [example_component]
@@ -207,13 +207,15 @@ dev_additional_library=libtsurugi-example-component.so
 また、以下は上記のファイルを配置するための `CMakeLists.txt` の記述例である。
 
 ```cmake
-install(FILES example-component.ini DESTINATION share/tsurugi/defaults)
+install(FILES example_component.ini DESTINATION share/tsurugi/defaults)
 ```
 
 上記を追加し、CMake によるインストール (`cmake --install`) を行う際に、インストール先を既存の Tsurugi のインストール先と同じにすることで、既定値のディレクトリにファイルが正しく登録される。
 
 既定値が正しく登録されたかどうかを確認するには、作成した Tsurugi のパッケージにある `tgctl` コマンドを利用し、`tgctl config defaults --show-dev` を実行する。
 すると既定値の一覧を表示するので、その中から追加ライブラリのセクションを確認することができる。
+
+なお、既定値を定義する `*.ini` のファイル名については [既定値のファイルの命名に関する指針](./default-configuration-ja.md) を参照。
 
 > [!NOTE]
 > 本機構は、既定値として登録した `dev_additional_library` を持つセクションを探し、インストールディレクトリ配下の `lib/` ディレクトリからそのキーの設定値と同じ名前を持つ追加ライブラリを読み込む。
@@ -241,8 +243,8 @@ tateyama-bootstrap を `-DINSTALL_EXAMPLES=ON` でビルドすると、追加ラ
 セクションが重複している場合、エラーとなる。
 
 > [!NOTE]
-> ファイル名の先頭に `00_foo.ini`, `01_bar.ini` のように番号を付けることで、読み込み順序を制御できる。
-> バイト順で比較するため、番号の桁はそろえること (`9_foo.ini` は `10_bar.ini` より後になる)。
+> ファイル名に `foo_00.ini`, `foo_01.ini` のように番号を追加することで、読み込み順序を制御できる。
+> バイト順で比較するため、番号の桁はそろえること (`foo_9.ini` は `foo_10.ini` より後になる)。
 
 ### 追加ライブラリの探索
 
