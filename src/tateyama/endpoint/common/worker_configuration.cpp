@@ -1,5 +1,5 @@
 /*
- * Copyright 2018-2025 Project Tsurugi.
+ * Copyright 2018-2026 Project Tsurugi.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -64,18 +64,6 @@ void configuration::set_timeout(std::size_t refresh_timeout, std::size_t max_ref
     max_refresh_timeout_ = max_refresh_timeout;
 }
 
-void configuration::set_authentication_timeout(std::size_t timeout) {
-    authentication_timeout_ = timeout;
-}
-
-void configuration::allow_blob_privileged(bool allow) {
-    allow_blob_privileged_ = allow;
-}
-
-tateyama::api::server::database_info const& configuration::database_info() const noexcept {
-    return database_info_;
-}
-
 api::server::database_info const& configuration::database_info(tateyama::framework::environment& env) {
     if (auto configuration_provider = env.resource_repository().find<tateyama::configuration::configuration_provider>(); configuration_provider) {
         return configuration_provider->database_info();
@@ -108,57 +96,11 @@ std::shared_ptr<data_relay_grpc::blob_relay::blob_relay_service> configuration::
     return nullptr;
 }
 
-resources::blob_session_container::blob_session_container(data_relay_grpc::common::blob_session& blob_session)
-    : blob_session_(blob_session) {
-}
-
-resources::blob_session_container::~blob_session_container() {
-    blob_session_.dispose();
-}
-
-data_relay_grpc::common::blob_session& resources::blob_session_container::blob_session() const {
-    return blob_session_;
-}
-
-resources::resources(const configuration& config, std::size_t session_id, std::string_view conn_info)
-    : session_id_(session_id),
-      session_info_(session_id_, connection_label(config.con_), conn_info, config.administrators_),
-      session_variable_set_(config.session_ ? config.session_->sessions_core().variable_declarations().make_variable_set() : tateyama::session::session_variable_set{}) {
-}
-
-std::size_t resources::session_id() const noexcept {
-    return session_id_;
-}
-
-session_info_impl& resources::session_info() noexcept {
-    return session_info_;
-}
-
-tateyama::api::server::session_store& resources::session_store() noexcept {
-    return session_store_;
-}
-
-tateyama::session::session_variable_set& resources::session_variable_set() noexcept {
-    return session_variable_set_;
-}
-
-void resources::blob_session(data_relay_grpc::common::blob_session& blob_session_created) {
-    blob_session_container_ = std::make_unique<blob_session_container>(blob_session_created);
-}
-
 data_relay_grpc::common::blob_session& resources::blob_session() const {
     if (blob_session_container_) {
         return blob_session_container_->blob_session();
     }
     throw std::runtime_error("no blob_session");
-}
-
-void resources::blob_transfer(blob_transfer_type type) {
-    blob_transfer_type_ = type;
-}
-
-resources::blob_transfer_type resources::blob_transfer() const noexcept {
-    return blob_transfer_type_;
 }
 
 std::string_view resources::connection_label(connection_type con) {

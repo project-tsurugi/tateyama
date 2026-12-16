@@ -1,5 +1,5 @@
 /*
- * Copyright 2018-2024 Project Tsurugi.
+ * Copyright 2018-2026 Project Tsurugi.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -44,11 +44,10 @@ public:
                             std::size_t local_id,
                             const tateyama::endpoint::common::configuration& conf);
 
-    /**
-     * @brief Return the payload of the request without the framework header.
-     * @return the payload of the request
-     */
-    [[nodiscard]] std::string_view payload() const override;
+    [[nodiscard]] std::string_view payload() const override {
+        VLOG_LP(log_trace) << static_cast<const void*>(&session_socket_) << " length = " << payload_.length();  //NOLINT
+        return payload_;
+    }
 
 private:
     stream_socket& session_socket_;

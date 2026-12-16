@@ -1,5 +1,5 @@
 /*
- * Copyright 2018-2025 Project Tsurugi.
+ * Copyright 2018-2026 Project Tsurugi.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -255,26 +255,6 @@ tateyama::status ipc_writer::commit() {
     return tateyama::status::ok;
 }
 
-void ipc_writer::release() {
-    released_.store(true);
-    resultset_wire_->release(std::move(resultset_wire_));
-}
-
-}
-
-namespace tateyama::endpoint::ipc {
-
-ipc_writer::ipc_writer(server_wire_container::unq_p_resultset_wire_conteiner wire)
-    : resultset_wire_(std::move(wire)) {}
-
-ipc_data_channel::ipc_data_channel(server_wire_container::unq_p_resultset_wires_conteiner resultset_wires, garbage_collector& gc)
-    : resultset_wires_(std::move(resultset_wires)), garbage_collector_(gc) {
-}
-
-ipc_data_channel::~ipc_data_channel() {
-    shutdown(false);
-}
-
 ipc_response::ipc_response(server_wire_container& server_wire,
              std::size_t index,
              std::function<void(void)> clean_up,
@@ -287,9 +267,5 @@ ipc_response::ipc_response(server_wire_container& server_wire,
       clean_up_(std::move(clean_up)),
       worker_(worker) {
   }
-
-ipc_response::~ipc_response() {
-    data_channel_.reset();
-}
 
 }  // namespace tateyama::endpoint::ipc

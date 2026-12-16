@@ -36,25 +36,22 @@ class loopback_endpoint: public tateyama::framework::endpoint {
 public:
     static constexpr std::string_view component_label = "loopback_endpoint";
 
-    /**
-     * @see tateyama::framework::component::setup()
-     */
-    bool setup(tateyama::framework::environment &env) override;
+    bool setup(tateyama::framework::environment &env) override {
+        service_ = env.service_repository().find<tateyama::framework::routing_service>();
+        return service_ != nullptr;
+    }
 
-    /**
-     * @see tateyama::framework::component::start()
-     */
-    bool start(tateyama::framework::environment&) override;
+    bool start(tateyama::framework::environment&) override {
+        return true;
+    }
 
-    /**
-     * @see tateyama::framework::component::label()
-     */
-    [[nodiscard]] std::string_view label() const noexcept override;
+    [[nodiscard]] std::string_view label() const noexcept override {
+        return component_label;
+    }
 
-    /**
-     * @see tateyama::framework::component::shutdown()
-     */
-    bool shutdown(tateyama::framework::environment&) override;
+    bool shutdown(tateyama::framework::environment&) override {
+        return true;
+    }
 
     /**
      * @brief handle request by loopback endpoint and receive a response

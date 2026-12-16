@@ -29,22 +29,6 @@ static tateyama::metrics::metrics_store& metrics_store_of(tateyama::framework::e
     return bridge->metrics_store();
 }
 
-void ipc_metrics::session_count_aggregator::add(tateyama::metrics::metrics_metadata const&, double value) {
-    value_ += value;
-}
-
-tateyama::metrics::metrics_aggregator::result_type ipc_metrics::session_count_aggregator::aggregate() {
-    return value_ - 1.0;
-}
-
-ipc_metrics::ipc_memory_aggregator::ipc_memory_aggregator(std::size_t fixed, std::size_t proportional)
-    : fixed_(static_cast<double>(fixed)), proportional_(static_cast<double>(proportional)) {
-}
-
-void ipc_metrics::ipc_memory_aggregator::add(tateyama::metrics::metrics_metadata const&, double value) {
-    ipc_session_count_ = value;
-}
-
 tateyama::metrics::metrics_aggregator::result_type ipc_metrics::ipc_memory_aggregator::aggregate() {
     if(tateyama::metrics::service::ipc_correction) {
         return fixed_ + (ipc_session_count_ - 1.0) * proportional_;
@@ -60,21 +44,5 @@ ipc_metrics::ipc_metrics(tateyama::framework::environment& env)
                                                                                       false})) {
         metrics_store_.register_aggregation(tateyama::metrics::metrics_aggregation{"session_count", "number of active sessions", [](){return std::make_unique<session_count_aggregator>();}});
     }
-
-void ipc_metrics::set_memory_parameters(std::size_t f, std::size_t p) noexcept {
-    metrics_store_.register_aggregation(tateyama::metrics::metrics_aggregation{"ipc_buffer_size",
-                                                                               "allocated buffer size for all IPC sessions",
-                                                                               [f, p](){return std::make_unique<ipc_memory_aggregator>(f, p);}});
-}
-
-void ipc_metrics::increase() noexcept {
-    session_count_++;
-    session_count_slot_ = static_cast<double>(session_count_.load());
-}
-
-void ipc_metrics::decrease() noexcept {
-    session_count_--;
-    session_count_slot_ = static_cast<double>(session_count_.load());
-}
 
 }  // namespace tateyama::endpoint::ipc::metrics

@@ -1,5 +1,5 @@
 /*
- * Copyright 2018-2024 Project Tsurugi.
+ * Copyright 2018-2026 Project Tsurugi.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,18 +18,6 @@
 
 namespace tateyama::endpoint::common {
 
-response::response(std::size_t index, const configuration& conf)
-    : index_(index), conf_(conf) {
-}
-
-void response::session_id(std::size_t id) {
-    session_id_ = id;
-}
-
-bool response::check_cancel() const {
-    return cancel_;
-}
-
 tateyama::status response::add_blob(std::unique_ptr<tateyama::api::server::blob_info> blob) {
     if (!conf_.allow_blob_privileged_) {
         return tateyama::status::operation_denied;
@@ -40,23 +28,6 @@ tateyama::status response::add_blob(std::unique_ptr<tateyama::api::server::blob_
     } catch (std::exception &ex) {
         return tateyama::status::unknown;
     }
-}
-
-void response::cancel() noexcept {
-    VLOG_LP(log_trace) << "set cancel flag for session " << session_id_;
-    cancel_ = true;
-}
-
-bool response::is_completed() noexcept {
-    return completed_ && !data_channel_;
-}
-
-void response::set_completed() noexcept {
-    completed_ = true;
-}
-
-void response::set_state(state s) {
-    state_ = s;
 }
 
 std::string_view response::state_label() noexcept {

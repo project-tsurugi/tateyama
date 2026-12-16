@@ -1,5 +1,5 @@
 /*
- * Copyright 2018-2025 Project Tsurugi.
+ * Copyright 2018-2026 Project Tsurugi.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -40,7 +40,9 @@ class administrators {
      * @throws std::runtime_error if authentication.enabled is not found, or authentication is enabled
      * and authentication.administrators is not found or empty
      */
-    explicit administrators(const std::shared_ptr<api::configuration::whole>& cfg);
+    explicit administrators(const std::shared_ptr<api::configuration::whole>& cfg)
+        : administrators(administrator_names(cfg)) {
+    }
     /**
      * @brief create a new object from a list of administrator names
      * @param names comma separated administrator names (each name is trimmed), or "*" to treat every user as an administrator

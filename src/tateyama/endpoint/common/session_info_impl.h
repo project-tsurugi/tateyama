@@ -1,5 +1,5 @@
 /*
- * Copyright 2018-2023 Project Tsurugi.
+ * Copyright 2018-2026 Project Tsurugi.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,54 +36,38 @@ public:
      * @param con_info the connection information
      * @param administrators the administrators used to determine the user type, must outlive this object
      */
-    session_info_impl(std::size_t id, std::string_view con_type, std::string_view con_info, const tateyama::endpoint::common::administrators& administrators);
+    session_info_impl(std::size_t id, std::string_view con_type, std::string_view con_info, const tateyama::endpoint::common::administrators& administrators)
+        : id_(id), connection_type_name_(con_type), connection_information_(con_info), administrators_(administrators) {
+    }
 
-    /**
-     * @brief returns the session id
-     * @return the session id
-     */
-    [[nodiscard]] id_type id() const noexcept override;
+    [[nodiscard]] id_type id() const noexcept override {
+        return id_;
+    }
 
-    /**
-     * @brief returns the session label provided by the client
-     * @return the session label, empty if not provided
-     */
-    [[nodiscard]] std::string_view label() const noexcept override;
+    [[nodiscard]] std::string_view label() const noexcept override {
+        return connection_label_;
+    }
 
-    /**
-     * @brief returns the application name provided by the client
-     * @return the application name, empty if not provided
-     */
-    [[nodiscard]] std::string_view application_name() const noexcept override;
+    [[nodiscard]] std::string_view application_name() const noexcept override {
+        return application_name_;
+    }
 
-    /**
-     * @brief returns the time when this object was created
-     * @return the session start time
-     */
-    [[nodiscard]] time_type start_at() const noexcept override;
+    [[nodiscard]] time_type start_at() const noexcept override {
+        return start_at_;
+    }
 
-    /**
-     * @brief returns the connection type name
-     * @return the connection type name given at construction
-     */
-    [[nodiscard]] std::string_view connection_type_name() const noexcept override;
+    [[nodiscard]] std::string_view connection_type_name() const noexcept override {
+        return connection_type_name_;
+    }
 
-    /**
-     * @brief returns the connection information
-     * @return the connection information
-     */
-    [[nodiscard]] std::string_view connection_information() const noexcept override;
+    [[nodiscard]] std::string_view connection_information() const noexcept override {
+        return connection_information_;
+    }
 
-    /**
-     * @brief returns the authenticated user name
-     * @return the user name, or std::nullopt if no user name has been set
-     */
-    [[nodiscard]] std::optional<std::string_view> username() const noexcept override;
+    [[nodiscard]] std::optional<std::string_view> username() const noexcept override {
+        return user_name_opt_;
+    }
 
-    /**
-     * @brief returns the user type of this session
-     * @return administrator if no user name has been set or the user is an administrator, standard otherwise
-     */
     [[nodiscard]] tateyama::api::server::user_type user_type() const noexcept override;
 
 private:
@@ -107,10 +91,19 @@ private:
     std::optional<std::string_view> user_name_opt_{std::nullopt};
 
 protected:
-    void label(std::string_view str);
-    void application_name(std::string_view name);
-    void connection_information(std::string_view info);
-    void user_name(const std::string& name);
+    void label(std::string_view str) {
+        connection_label_ = str;
+    }
+    void application_name(std::string_view name) {
+        application_name_ = name;
+    }
+    void connection_information(std::string_view info) {
+        connection_information_ = info;
+    }
+    void user_name(const std::string& name) {
+        user_name_ = name;
+        user_name_opt_ = user_name_;
+    }
 
     friend class worker_common;
 };

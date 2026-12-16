@@ -17,14 +17,6 @@
 
 namespace tateyama::framework {
 
-}
-
-namespace tateyama::framework {
-
-ipc_endpoint::~ipc_endpoint() {
-    VLOG(log_info) << "/:tateyama:lifecycle:component:<dtor> " << component_label;
-}
-
 bool ipc_endpoint::setup(environment& env) {
     try {
         // create listener object
@@ -66,10 +58,6 @@ bool ipc_endpoint::shutdown(environment& env) {
         diagnostic_resource->remove_print_callback("tateyama_ipc_endpoint");
     }
     return true;
-}
-
-std::string_view ipc_endpoint::label() const noexcept {
-    return component_label;
 }
 
 }  // namespace tateyama::framework

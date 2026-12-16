@@ -34,18 +34,5 @@ tateyama::status loopback_data_writer::commit() {
     return tateyama::status::ok;
 }
 
-std::vector<std::string> loopback_data_writer::release_committed_data() noexcept {
-    std::vector<std::string> result { };
-    committed_data_list_.swap(result);
-    return result;
-}
-
 } // namespace tateyama::endpoint::loopback
 
-namespace tateyama::endpoint::loopback {
-
-std::vector<std::string> const& loopback_data_writer::committed_data() const noexcept {
-    return committed_data_list_;
-}
-
-}  // namespace tateyama::endpoint::loopback

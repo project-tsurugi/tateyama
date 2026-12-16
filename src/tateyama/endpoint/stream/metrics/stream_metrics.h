@@ -56,8 +56,14 @@ class stream_metrics {
 
     std::atomic_long count_{0};
 
-    void increase() noexcept;
-    void decrease() noexcept;
+    void increase() noexcept {
+        count_++;
+        session_count_ = static_cast<double>(count_.load());
+    }
+    void decrease() noexcept {
+        count_--;
+        session_count_ = static_cast<double>(count_.load());
+    }
 
     friend class tateyama::endpoint::stream::bootstrap::stream_listener;
 };

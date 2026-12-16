@@ -42,35 +42,24 @@ public:
      */
     ipc_endpoint() = default;
 
-    /**
-     * @brief destruct the object
-     */
-    ~ipc_endpoint() override;
+    ~ipc_endpoint() override {
+        VLOG(log_info) << "/:tateyama:lifecycle:component:<dtor> " << component_label;
+    }
 
     ipc_endpoint(ipc_endpoint const& other) = delete;
     ipc_endpoint& operator=(ipc_endpoint const& other) = delete;
     ipc_endpoint(ipc_endpoint&& other) noexcept = delete;
     ipc_endpoint& operator=(ipc_endpoint&& other) noexcept = delete;
 
-    /**
-     * @brief setup the component (the state will be `ready`)
-     */
     bool setup(environment& env) override;
 
-    /**
-     * @brief start the component (the state will be `activated`)
-     */
     bool start(environment& env) override;
 
-    /**
-     * @brief shutdown the component (the state will be `deactivated`)
-     */
     bool shutdown(environment& env) override;
 
-    /**
-     * @see `tateyama::framework::component::label()`
-     */
-    [[nodiscard]] std::string_view label() const noexcept override;
+    [[nodiscard]] std::string_view label() const noexcept override {
+        return component_label;
+    }
 
 private:
     std::shared_ptr<tateyama::endpoint::ipc::bootstrap::ipc_listener> listener_;

@@ -1,5 +1,5 @@
 /*
- * Copyright 2018-2025 Project Tsurugi.
+ * Copyright 2018-2026 Project Tsurugi.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -41,12 +41,6 @@ worker_common::~worker_common() {
     if (auto name_opt = session_info.username(); name_opt) {
         LOG_LP(INFO) << "session (" << resources_.session_id() << ") of the authenticated user (" << name_opt.value() << ") end";
     }
-}
-
-void worker_common::invoke(std::function<void(void)> func) {
-    task_ = std::packaged_task<void()>(std::move(func));
-    future_ = task_.get_future();
-    thread_ = std::thread(std::move(task_));
 }
 
 bool worker_common::is_terminated() const {
@@ -120,8 +114,6 @@ void worker_common::foreach_request(const listener_common::callback& func) {
         func(std::dynamic_pointer_cast<tateyama::api::server::request>(e), e->start_at());
     }
 }
-
-std::size_t worker_common::session_id() const noexcept { return resources_.session_id(); }
 
 bool worker_common::handshake(tateyama::api::server::request* req, tateyama::api::server::response* res) {  //NOLINT(readability-function-cognitive-complexity)
     if (req->service_id() != tateyama::framework::service_id_endpoint_broker) {
@@ -579,10 +571,6 @@ bool worker_common::routing_service_chain(const std::shared_ptr<tateyama::api::s
     }
 }
 
-bool worker_common::shutdown_from_client() const noexcept {
-    return complete_shutdown_from_client_;
-}
-
 void worker_common::shutdown_complete() {
     std::vector<std::shared_ptr<tateyama::api::server::response>> targets{};
     {
@@ -623,12 +611,6 @@ void worker_common::remove_reqres(std::size_t slot) noexcept {
         itr->second.first->remove_blob_file_in_session_store();
         reqreses_.erase(itr);
     }
-}
-
-bool worker_common::is_shutdown_requested() const {
-    auto sr = session_context_->shutdown_request();
-    return (sr == tateyama::session::shutdown_request_type::graceful) ||
-        (sr == tateyama::session::shutdown_request_type::forceful);
 }
 
 bool worker_common::check_shutdown_request() {
@@ -762,10 +744,6 @@ bool worker_common::is_expiration_time_over() {
     return time_over;
 }
 
-tateyama::endpoint::common::resources& worker_common::resources() {
-    return resources_;
-}
-
 bool worker_common::is_all_request_completed() {
     if (has_incomplete_response()) {  // should check before has_incomplete_resultset()
         return false;
@@ -774,12 +752,6 @@ bool worker_common::is_all_request_completed() {
         return false;
     }
     return true;
-}
-
-void worker_common::dump_message(std::ostream& os, std::string_view message) {
-    for (auto&& c: message) {
-        os << std::hex << std::setw(2) << std::setfill('0') << (static_cast<std::uint32_t>(c) & 0xffU) << " ";
-    }
 }
 
 }  // namespace tateyama::endpoint::common

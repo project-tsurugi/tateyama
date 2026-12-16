@@ -1,5 +1,5 @@
 /*
- * Copyright 2018-2025 Project Tsurugi.
+ * Copyright 2018-2026 Project Tsurugi.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -55,33 +55,18 @@ public:
      */
     explicit ipc_listener(tateyama::framework::environment& env);
 
-    /**
-     * @brief Accept connections and start a worker thread for each session until termination is requested.
-     * @details Waits for arrive_and_wait() of the other thread before listening. On termination,
-     * requests shutdown of the workers and waits for all of them to finish.
-     */
     void operator()()  override;
 
-    /**
-     * @brief Wait at the barrier shared by the listener thread and the thread that starts it.
-     */
-    void arrive_and_wait() override;
+    void arrive_and_wait() override {
+        sync.wait();
+    }
 
-    /**
-     * @brief Request termination of the listener via the connection queue.
-     */
-    void terminate() override;
+    void terminate() override {
+        container_->get_connection_queue().request_terminate();
+    }
 
-    /**
-     * @brief Print diagnostic information of the live sessions and the connection queue.
-     * @param os the output stream
-     */
     void print_diagnostic(std::ostream& os) override;
 
-    /**
-     * @brief Apply the function to each ongoing request of the workers not terminated.
-     * @param func the function to be applied, which receives the request and its start time
-     */
     void foreach_request(const callback& func) override;
 
 private:

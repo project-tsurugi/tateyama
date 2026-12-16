@@ -1,5 +1,5 @@
 /*
- * Copyright 2018-2024 Project Tsurugi.
+ * Copyright 2018-2026 Project Tsurugi.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -51,18 +51,19 @@ public:
 
     ipc_request() = delete;
 
-    /**
-     * @brief Returns the payload of the request, i.e. the message without the framework header.
-     * @return the payload of the request
-     */
-    [[nodiscard]] std::string_view payload() const override;
+    [[nodiscard]] std::string_view payload() const override {
+        VLOG_LP(log_trace) << static_cast<const void*>(&server_wire_) << " length = " << payload_.length() << " slot = " << index_;  //NOLINT
+        return payload_;
+    }
 
     /**
      * @brief Dispose of the request.
      * @details This implementation only outputs a trace log; the message in the request wire
      * has already been disposed of by the constructor.
      */
-    void dispose();
+    void dispose() {
+        VLOG_LP(log_trace) << static_cast<const void*>(&server_wire_) << " slot = " << index_;  //NOLINT
+    }
 
 private:
     server_wire_container& server_wire_;
