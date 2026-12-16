@@ -73,6 +73,7 @@ public:
                 worker_->invoke([&]{
                     worker_->run();
                     worker_->dispose_session_store();
+                    worker_->delete_hook();
                 });
             } else {  // connect via pipe (request_terminate)
                 break;

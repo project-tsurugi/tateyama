@@ -45,7 +45,8 @@ class alignas(64) stream_worker : public tateyama::endpoint::common::worker_comm
      * @brief Process the session until it ends.
      * @details Performs the handshake first (or, in the decline case, answers the handshake with an error
      * and returns), then receives requests and dispatches them to the services until the session is
-     * shut down or the socket is closed. Closes the socket before returning.
+     * shut down or the socket is closed. The socket is left open when the session has been established,
+     * and is closed by delete_hook().
      */
     void run();
 
@@ -60,7 +61,15 @@ class alignas(64) stream_worker : public tateyama::endpoint::common::worker_comm
         return request_shutdown(type);
     }
 
- private:
+    /**
+     * @brief Complete the shutdown of this worker and close the socket.
+     * @details Called after run() returns and the worker has been removed from the live workers.
+     * Sends the response to the shutdown request from the client, if any, and waits for the session bye
+     * of the client before closing the socket.
+     */
+    void delete_hook();
+
+private:
     tateyama::framework::routing_service& service_;
     std::unique_ptr<stream_socket> session_stream_;
     const tateyama::endpoint::common::configuration& conf_;
@@ -68,6 +77,7 @@ class alignas(64) stream_worker : public tateyama::endpoint::common::worker_comm
     static constexpr std::chrono::duration poll_interval = std::chrono::milliseconds(20);
 
     void notify_of_decline(tateyama::proto::endpoint::request::Request& rq, tateyama::api::server::response* response);
+    void wait_for_disconnection();
 
     void resultset_force_close() override {}
     bool has_incomplete_resultset() override {

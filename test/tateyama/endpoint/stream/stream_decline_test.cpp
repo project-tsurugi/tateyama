@@ -66,7 +66,10 @@ public:
             if (stream != nullptr) {
                 const tateyama::endpoint::common::configuration conf(tateyama::endpoint::common::connection_type::stream, env_);
                 worker_ = std::make_unique<tateyama::endpoint::stream::bootstrap::stream_worker>(service_, conf, my_session_id_, std::move(stream), true);
-                worker_->invoke([&]{worker_->run();});
+                worker_->invoke([&]{
+                    worker_->run();
+                    worker_->delete_hook();
+                });
             } else {  // connect via pipe (request_terminate)
                 break;
             }

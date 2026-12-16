@@ -137,8 +137,8 @@ void stream_worker::run()  // NOLINT(readability-function-cognitive-complexity)
                                           slot)) {
                     care_reqreses();
                     if (check_shutdown_request() && is_completed()) {
-                        shutdown_complete();
                         VLOG_LP(log_trace) << "received and completed shutdown request: session_id = " << std::to_string(session_id());
+                        break;  // the response to the shutdown request is sent by delete_hook()
                     }
                     continue;
                 }
@@ -177,10 +177,7 @@ void stream_worker::run()  // NOLINT(readability-function-cognitive-complexity)
             care_reqreses();
             if (check_shutdown_request() && is_completed()) {
                 VLOG_LP(log_trace) << "received and completed shutdown request: session_id = " << std::to_string(session_id());
-                shutdown_complete();
-                if (!shutdown_from_client()) {
-                    break;
-                }
+                break;  // the response to the shutdown request, if any, is sent by delete_hook()
             }
             if (!notiry_expiration_time_over) {
                 if (is_expiration_time_over()) {
@@ -191,10 +188,6 @@ void stream_worker::run()  // NOLINT(readability-function-cognitive-complexity)
             continue;
 
         case tateyama::endpoint::stream::stream_socket::await_result::termination_request:
-            if (shutdown_from_client()) {
-                session_stream_->send_session_bye_ok();
-                break;
-            }
             request_shutdown(tateyama::session::shutdown_request_type::forceful);
             session_stream_->send_session_bye_ok();
             continue;
@@ -213,12 +206,46 @@ void stream_worker::run()  // NOLINT(readability-function-cognitive-complexity)
         }
         break;
     }
-    session_stream_->close();
 
 #ifdef ENABLE_ALTIMETER
     tateyama::endpoint::altimeter::session_end(conf_.database_info(), resources().session_info(), std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::high_resolution_clock::now() - session_start_time).count());
 #endif
     VLOG(log_debug_timing_event) << "/:tateyama:timing:session:finished " << session_id();
+}
+
+void stream_worker::delete_hook() {
+    shutdown_complete();
+    if (shutdown_from_client()) {
+        wait_for_disconnection();
+    }
+    session_stream_->close();
+}
+
+void stream_worker::wait_for_disconnection() {
+    while (true) {
+        std::uint16_t slot{};
+        std::string payload{};
+        switch (session_stream_->await(slot, payload)) {
+        case tateyama::endpoint::stream::stream_socket::await_result::payload:
+        {
+            stream_response response_obj{*session_stream_, slot, [](){}, conf_};
+            notify_client(&response_obj, tateyama::proto::diagnostics::SESSION_CLOSED, "this session is already shutdown");
+            continue;
+        }
+        case tateyama::endpoint::stream::stream_socket::await_result::timeout:
+            continue;
+        case tateyama::endpoint::stream::stream_socket::await_result::termination_request:
+            VLOG_LP(log_trace) << "received session bye after shutdown: session_id = " << std::to_string(session_id());
+            session_stream_->send_session_bye_ok();
+            return;
+        case tateyama::endpoint::stream::stream_socket::await_result::socket_closed:
+            VLOG_LP(log_trace) << "socket has been closed by the client after shutdown: session_id = " << std::to_string(session_id());
+            return;
+        default:
+            VLOG_LP(log_trace) << "detects illegal state after shutdown: session_id = " << std::to_string(session_id());
+            return;
+        }
+    }
 }
 
 stream_worker::stream_worker(tateyama::framework::routing_service& service,

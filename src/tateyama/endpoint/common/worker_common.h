@@ -15,6 +15,7 @@
  */
 #pragma once
 
+#include <atomic>
 #include <future>
 #include <thread>
 #include <memory>
@@ -224,6 +225,7 @@ private:
     bool cancel_requested_to_all_responses_{};
     bool dispose_done_{};
     bool complete_shutdown_from_client_{};
+    std::atomic_bool shutdown_completed_{};
 
     bool is_all_request_completed();
     void dump_message(std::ostream& os, std::string_view message) {
