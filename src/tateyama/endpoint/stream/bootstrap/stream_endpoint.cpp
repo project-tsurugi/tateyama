@@ -17,14 +17,6 @@
 
 namespace tateyama::framework {
 
-}
-
-namespace tateyama::framework {
-
-stream_endpoint::~stream_endpoint() {
-    VLOG(log_info) << "/:tateyama:lifecycle:component:<dtor> " << component_label;
-}
-
 bool stream_endpoint::setup(environment& env) {
     try {
         if (auto enabled_opt = env.configuration()->get_section("stream_endpoint")->get<bool>("enabled"); enabled_opt) {
@@ -75,10 +67,6 @@ bool stream_endpoint::shutdown(environment& env) {
         }
     }
     return true;
-}
-
-std::string_view stream_endpoint::label() const noexcept {
-    return component_label;
 }
 
 }  // namespace tateyama::framework

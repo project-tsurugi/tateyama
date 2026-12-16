@@ -1,5 +1,5 @@
 /*
- * Copyright 2018-2025 Project Tsurugi.
+ * Copyright 2018-2026 Project Tsurugi.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -145,7 +145,6 @@ tateyama::status stream_response::release_channel(tateyama::api::server::data_ch
     return tateyama::status::unknown;
 }
 
-
 // class stream_data_channel
 tateyama::status stream_data_channel::acquire(std::shared_ptr<tateyama::api::server::writer>& wrt) {
     try {
@@ -177,10 +176,6 @@ tateyama::status stream_data_channel::release(tateyama::api::server::writer& wrt
         }
     }
     return tateyama::status::unknown;
-}
-
-void stream_data_channel::shutdown() {
-    stream_.send_result_set_bye(get_slot());
 }
 
 // class writer
@@ -218,23 +213,3 @@ tateyama::status stream_writer::commit() {
 
 }
 
-namespace tateyama::endpoint::stream {
-
-stream_writer::stream_writer(stream_socket& stream, std::uint16_t slot, unsigned char writer_id)
-    : stream_(stream), slot_(slot), writer_id_(writer_id) {}
-
-stream_data_channel::stream_data_channel(stream_socket& stream, unsigned int slot)
-    : stream_(stream), slot_(slot) {}
-
-unsigned int stream_data_channel::get_slot() const { return slot_; }
-
-stream_response::stream_response(stream_socket& stream,
-                std::uint16_t index,
-                std::function<void(void)> clean_up,
-                const tateyama::endpoint::common::configuration& conf)
-    : tateyama::endpoint::common::response(index, conf),
-      stream_(stream),
-      clean_up_(std::move(clean_up)) {
-}
-
-}  // namespace tateyama::endpoint::stream

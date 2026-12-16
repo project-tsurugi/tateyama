@@ -30,26 +30,18 @@ public:
      * @brief create loopback_data_channel
      * @param name the name of this data channel
      */
-    explicit loopback_data_channel(std::string_view name);
+    explicit loopback_data_channel(std::string_view name)
+        : name_(name) {
+    }
     /**
      * @brief accessor to the name of this data channel
      * @return the channel name given at construction
      */
-    [[nodiscard]] std::string const& name() const noexcept;
+    [[nodiscard]] std::string const& name() const noexcept {
+        return name_;
+    }
 
-    /**
-     * @brief create a new loopback_data_writer and register it to this channel
-     * @param writer the output parameter to receive the acquired writer
-     * @return tateyama::status::ok always
-     */
     tateyama::status acquire(std::shared_ptr<tateyama::api::server::writer> &writer) override;
-    /**
-     * @brief release the writer and move its committed data into this channel
-     * @details the writer is removed from this channel, and its committed data are appended to the committed data list of this channel.
-     * @param writer the writer acquired from this channel
-     * @return tateyama::status::ok if the writer was released
-     * @return tateyama::status::not_found if the writer was not acquired from this channel
-     */
     tateyama::status release(tateyama::api::server::writer &writer) override;
 
     // just for unit test
@@ -57,14 +49,20 @@ public:
      * @brief accessor to the committed data moved from the released writers
      * @return the list of committed data
      */
-    [[nodiscard]] std::vector<std::string> const& committed_data() const noexcept;
+    [[nodiscard]] std::vector<std::string> const& committed_data() const noexcept {
+        return committed_data_list_;
+    }
 
     /**
      * @brief take out the committed data moved from the released writers
      * @details the committed data list of this channel becomes empty after this call.
      * @return the list of committed data
      */
-    [[nodiscard]] std::vector<std::string> release_committed_data() noexcept;
+    [[nodiscard]] std::vector<std::string> release_committed_data() noexcept {
+        std::vector<std::string> result { };
+        committed_data_list_.swap(result);
+        return result;
+    }
 private:
     const std::string name_;
 

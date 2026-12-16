@@ -1,5 +1,5 @@
 /*
- * Copyright 2018-2023 Project Tsurugi.
+ * Copyright 2018-2026 Project Tsurugi.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -37,31 +37,6 @@ stream_socket::~stream_socket() {
     envelope_->notify_of_close();
 }
 
-};
-
-namespace tateyama::endpoint::stream {
-
-stream_socket::recv_entry::recv_entry(unsigned char info, std::uint16_t slot, std::string payload)
-    : info_(info), slot_(slot), payload_(std::move(payload)) {
-}
-
-unsigned char stream_socket::recv_entry::info() const {
-    return info_;
-}
-
-std::uint16_t stream_socket::recv_entry::slot() const {
-    return slot_;
-}
-
-std::string stream_socket::recv_entry::payload() const {
-    return payload_;
-}
-
-stream_socket::await_result stream_socket::await(std::uint16_t& slot, std::string& payload) {
-    unsigned char info{};
-    return await(info, slot, payload);
-}
-
 void stream_socket::send(std::uint16_t slot, std::string_view payload, bool body) {  // for RESPONSE_SESSION_PAYLOAD
     if (body) {
         VLOG_LP(log_trace) << "<-- RESPONSE_SESSION_PAYLOAD " << static_cast<std::uint32_t>(slot);
@@ -81,16 +56,6 @@ void stream_socket::send_result_set_hello(std::uint16_t slot, std::string_view n
     }
     VLOG_LP(log_trace)  << "<-- RESPONSE_RESULT_SET_HELLO " << static_cast<std::uint32_t>(slot) << ", " << name;
     send_response(RESPONSE_RESULT_SET_HELLO, slot, name);
-}
-
-void stream_socket::send_result_set_bye(std::uint16_t slot) {  // for RESPONSE_RESULT_SET_BYE
-    VLOG_LP(log_trace) << "<-- RESPONSE_RESULT_SET_BYE " << static_cast<std::uint32_t>(slot);
-    send_response(RESPONSE_RESULT_SET_BYE, slot, "");
-}
-
-void stream_socket::send_session_bye_ok() {  // for RESPONSE_SESSION_BYE_OK
-    VLOG_LP(log_trace) << "<-- RESPONSE_SESSION_BYE_OK ";
-    send_response(RESPONSE_SESSION_BYE_OK, 0, "", true);
 }
 
 void stream_socket::send(std::uint16_t slot, unsigned char writer, std::string_view payload) { // for RESPONSE_RESULT_SET_PAYLOAD
@@ -173,15 +138,6 @@ void stream_socket::change_slot_size(std::size_t index) {
         slot_size_ = index + 1;
         sending_.resize(slot_size_);
     }
-}
-
-std::string_view stream_socket::connection_info() const {
-    return connection_info_;
-}
-
-bool stream_socket::is_sending(std::uint16_t slot) const {
-    std::unique_lock<std::mutex> lock(slot_mutex_);
-    return sending_.at(slot) == sending_status::sending;
 }
 
 stream_socket::await_result stream_socket::await(unsigned char& info, std::uint16_t& slot, std::string& payload) {
@@ -269,10 +225,6 @@ stream_socket::await_result stream_socket::await(unsigned char& info, std::uint1
             return await_result::illegal_message;  // to exit this thread
         }
     }
-}
-
-std::size_t stream_socket::strip(char c) {
-    return (static_cast<std::uint32_t>(c) & 0xff);  // NOLINT
 }
 
 bool stream_socket::recv(std::string& payload) {
@@ -398,12 +350,6 @@ connection_socket::connection_socket(std::uint32_t port, std::size_t timeout, st
     listen(socket_, SOMAXCONN);
 }
 
-connection_socket::connection_socket(std::uint32_t port, std::size_t timeout)
-    : connection_socket(port, timeout, default_socket_limit) {}
-
-connection_socket::connection_socket(std::uint32_t port)
-    : connection_socket(port, 1000, default_socket_limit) {}
-
 std::unique_ptr<stream_socket> connection_socket::accept(const std::function<void(void)>& cleanup ) {
     cleanup();
 
@@ -449,37 +395,11 @@ std::unique_ptr<stream_socket> connection_socket::accept(const std::function<voi
     }
 }
 
-void connection_socket::request_terminate() {
-    if (write(pair_[1], "q", 1) <= 0) {
-        LOG_LP(ERROR) << "fail to request terminate";
-    }
-}
-
-connection_socket::~connection_socket() {
-    close();
-    ::close(pair_[0]);
-    ::close(pair_[1]);
-}
-
 void connection_socket::close() const {
     if (!socket_closed_) {
         ::close(socket_);
         socket_closed_ = true;
     }
-}
-
-bool connection_socket::is_socket_available() {
-    return num_open_.load() < socket_limit_;
-}
-
-bool connection_socket::wait_socket_available() {
-    std::unique_lock<std::mutex> lock(num_mutex_);
-    return num_condition_.wait_for(lock, std::chrono::seconds(5), [this](){ return is_socket_available(); });
-}
-
-void connection_socket::notify_of_close() {
-    std::unique_lock<std::mutex> lock(num_mutex_);
-    num_condition_.notify_one();
 }
 
 }  // namespace tateyama::endpoint::stream

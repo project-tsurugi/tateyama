@@ -1,5 +1,5 @@
 /*
- * Copyright 2018-2024 Project Tsurugi.
+ * Copyright 2018-2026 Project Tsurugi.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,11 +18,6 @@
 
 namespace tateyama::endpoint::ipc::bootstrap {
 
-server_wire_container_impl::resultset_wire_container_impl::annex::annex(std::size_t size) {
-    buffer_.reserve(size);
-    read_point_ = buffer_.cbegin();
-}
-
 bool server_wire_container_impl::resultset_wire_container_impl::annex::is_room(std::size_t length) {
     std::unique_lock<std::mutex> lock(mtx_chunks_);
     if (buffer_.capacity() < (write_pos_ + chunk_size_ + length)) {
@@ -33,11 +28,6 @@ bool server_wire_container_impl::resultset_wire_container_impl::annex::is_room(s
     return true;
 }
 
-void server_wire_container_impl::resultset_wire_container_impl::annex::write(char const* data, std::size_t length) {
-    buffer_.insert(write_pos_ + chunk_size_, data, length);
-    chunk_size_ += length;
-}
-
 void server_wire_container_impl::resultset_wire_container_impl::annex::flush() {
     std::unique_lock<std::mutex> lock(mtx_chunks_);
     if (chunk_size_ > 0) {
@@ -46,11 +36,6 @@ void server_wire_container_impl::resultset_wire_container_impl::annex::flush() {
     }
     write_pos_ += chunk_size_;
     chunk_size_ = 0;
-}
-
-void server_wire_container_impl::resultset_wire_container_impl::annex::notify() {
-    std::unique_lock<std::mutex> lock(mtx_chunks_);
-    cnd_chunks_.notify_one();
 }
 
 bool server_wire_container_impl::resultset_wire_container_impl::annex::transfer(tateyama::common::wire::shm_resultset_wire* wire, const std::atomic_bool& released) {
@@ -86,15 +71,6 @@ bool server_wire_container_impl::resultset_wire_container_impl::annex::transfer(
         }
     }
     return true;
-}
-
-bool server_wire_container_impl::resultset_wire_container_impl::annex::exhausted() {
-    return full_ && (read_point_ == buffer_.cend());
-}
-
-server_wire_container_impl::resultset_wire_container_impl::resultset_wire_container_impl(tateyama::common::wire::shm_resultset_wire* resultset_wire, resultset_wires_container_impl& resultset_wires_container_impl, std::size_t datachannel_buffer_size)
-    : shm_resultset_wire_(resultset_wire), envelope_(resultset_wires_container_impl), datachannel_buffer_size_(datachannel_buffer_size) {
-    VLOG_LP(log_trace) << "creates a " << datachannel_buffer_size_ << "-byte buffer for " << envelope_.rsw_name_ << " in the shared memory, leaving " << envelope_.managed_shm_ptr_->get_free_memory() << " byte remaining.";
 }
 
 server_wire_container_impl::resultset_wire_container_impl::~resultset_wire_container_impl() {
@@ -189,12 +165,6 @@ void server_wire_container_impl::resultset_wire_container_impl::flush() {
     }
 }
 
-bool server_wire_container_impl::resultset_wire_container_impl::is_disposable() { return !thread_active_; }
-
-void server_wire_container_impl::resultset_wire_deleter_impl(resultset_wire_container* resultset_wire) {
-    delete dynamic_cast<resultset_wire_container_impl*>(resultset_wire);  // NOLINT
-}
-
 server_wire_container_impl::resultset_wires_container_impl::resultset_wires_container_impl(boost::interprocess::managed_shared_memory* managed_shm_ptr, std::string_view name, std::size_t count, std::mutex& mtx_shm, std::size_t datachannel_buffer_size)
     : managed_shm_ptr_(managed_shm_ptr), rsw_name_(name), server_(true), mtx_shm_(mtx_shm), datachannel_buffer_size_(datachannel_buffer_size) {
     std::scoped_lock<std::mutex> lock(mtx_shm_);
@@ -258,15 +228,6 @@ tateyama::endpoint::ipc::server_wire_container::unq_p_resultset_wire_conteiner s
     }
 }
 
-void server_wire_container_impl::resultset_wires_container_impl::set_eor() {
-    eor_.store(true);
-    notify_eor_conditional();
-}
-
-bool server_wire_container_impl::resultset_wires_container_impl::is_closed() {
-    return shm_resultset_wires_->is_closed();
-}
-
 bool server_wire_container_impl::resultset_wires_container_impl::is_disposable() {
     // released_writers_ is added to by add_released_writer() in the threads of the service
     std::unique_lock<std::mutex> lock(mtx_released_writers_);
@@ -276,21 +237,6 @@ bool server_wire_container_impl::resultset_wires_container_impl::is_disposable()
         }
     }
     return true;
-}
-
-void server_wire_container_impl::resultset_wires_container_impl::force_close() {
-    shm_resultset_wires_->set_closed();
-    forced_close_ = true;
-}
-
-void server_wire_container_impl::resultset_wires_container_impl::add_released_writer(unq_p_resultset_wire_conteiner resultset_wire) {
-    std::unique_lock<std::mutex> lock(mtx_released_writers_);
-    released_writers_.emplace(std::move(resultset_wire));
-}
-
-void server_wire_container_impl::resultset_wires_container_impl::write_complete() {
-    completed_writers_++;
-    notify_eor_conditional();
 }
 
 std::string_view server_wire_container_impl::resultset_wires_container_impl::get_chunk() {
@@ -317,29 +263,12 @@ void server_wire_container_impl::resultset_wires_container_impl::dispose(std::si
     std::abort();
 }
 
-bool server_wire_container_impl::resultset_wires_container_impl::is_eor() {
-    return shm_resultset_wires_->is_eor();
-}
-
 void server_wire_container_impl::resultset_wires_container_impl::notify_eor_conditional() {
     if ((writers_.load() == completed_writers_.load()) && eor_.load()) {
         if (!notify_eor_.test_and_set()) {
             shm_resultset_wires_->set_eor();
         }
     }
-}
-
-tateyama::common::wire::shm_resultset_wire* server_wire_container_impl::resultset_wires_container_impl::active_wire() {
-    return shm_resultset_wires_->active_wire();
-}
-
-void server_wire_container_impl::resultset_deleter_impl(resultset_wires_container* resultset) {
-    delete dynamic_cast<resultset_wires_container_impl*>(resultset);  // NOLINT
-}
-
-server_wire_container_impl::garbage_collector_impl::~garbage_collector_impl() {
-    std::scoped_lock<std::mutex> lock(mtx_put_);
-    resultset_wires_set_.clear();
 }
 
 void server_wire_container_impl::garbage_collector_impl::put(unq_p_resultset_wires_conteiner wires) {
@@ -368,49 +297,12 @@ void server_wire_container_impl::garbage_collector_impl::dump() {
     }
 }
 
-bool server_wire_container_impl::garbage_collector_impl::empty() {
-    std::scoped_lock<std::mutex> lock(mtx_put_);
-    return resultset_wires_set_.empty() || force_close_;
-}
-
 void server_wire_container_impl::garbage_collector_impl::force_close() {
     std::scoped_lock<std::mutex> lock(mtx_put_);
     for (const auto& e : resultset_wires_set_) {
         e->force_close();
     }
     force_close_ = true;
-}
-
-void server_wire_container_impl::wire_container_impl::initialize(tateyama::common::wire::unidirectional_message_wire* wire, char* bip_buffer) {
-    wire_ = wire;
-    bip_buffer_ = bip_buffer;
-}
-
-tateyama::common::wire::message_header server_wire_container_impl::wire_container_impl::peep() {
-    return wire_->peep(bip_buffer_);
-}
-
-std::string_view server_wire_container_impl::wire_container_impl::payload() {
-    return wire_->payload(bip_buffer_);
-}
-
-void server_wire_container_impl::wire_container_impl::read(char* to) {
-    wire_->read(to, bip_buffer_);
-}
-
-std::size_t server_wire_container_impl::wire_container_impl::read_point() { return wire_->read_point(); }
-
-void server_wire_container_impl::wire_container_impl::dispose() { wire_->dispose(); }
-
-void server_wire_container_impl::wire_container_impl::notify() { wire_->notify(); }
-
-void server_wire_container_impl::wire_container_impl::write(const char* from, const std::size_t len, tateyama::common::wire::message_header::index_type index) {
-    wire_->write(bip_buffer_, from, tateyama::common::wire::message_header(index, len));
-}
-
-void server_wire_container_impl::response_wire_container_impl::initialize(tateyama::common::wire::unidirectional_response_wire* wire, char* bip_buffer) {
-    wire_ = wire;
-    bip_buffer_ = bip_buffer;
 }
 
 void server_wire_container_impl::response_wire_container_impl::write(const char* from, tateyama::common::wire::response_header header, bool blockable) {
@@ -461,38 +353,6 @@ void server_wire_container_impl::response_wire_container_impl::operator()() {
     }
 }
 
-void server_wire_container_impl::response_wire_container_impl::notify_shutdown() {
-    wire_->notify_shutdown();
-}
-
-void server_wire_container_impl::response_wire_container_impl::force_close() {  // in case of the client timeout of keep alive
-    wire_->force_close();
-}
-
-tateyama::common::wire::response_header server_wire_container_impl::response_wire_container_impl::await() {
-    return wire_->await(bip_buffer_);
-}
-
-tateyama::common::wire::response_header::length_type server_wire_container_impl::response_wire_container_impl::get_length() const {
-    return wire_->get_length();
-}
-
-tateyama::common::wire::response_header::index_type server_wire_container_impl::response_wire_container_impl::get_idx() const {
-    return wire_->get_idx();
-}
-
-tateyama::common::wire::response_header::msg_type server_wire_container_impl::response_wire_container_impl::get_type() const {
-    return wire_->get_type();
-}
-
-void server_wire_container_impl::response_wire_container_impl::read(char* to) {
-    wire_->read(to, bip_buffer_);
-}
-
-void server_wire_container_impl::response_wire_container_impl::close() {
-    wire_->close();
-}
-
 server_wire_container_impl::server_wire_container_impl(std::string_view name, std::string_view mutex_file, std::size_t datachannel_buffer_size, std::size_t max_datachannel_buffers, std::function<void(void)> clean_up)
     : name_(name), garbage_collector_impl_(std::make_unique<garbage_collector_impl>()), datachannel_buffer_size_(datachannel_buffer_size), clean_up_(std::move(clean_up)) {
     boost::interprocess::shared_memory_object::remove(name_.c_str());
@@ -521,18 +381,6 @@ server_wire_container_impl::server_wire_container_impl(std::string_view name, st
     }
 }
 
-server_wire_container_impl::server_wire_container_impl(std::string_view name, std::string_view mutex_file, std::size_t datachannel_buffer_size, std::size_t max_datachannel_buffers)
-    : server_wire_container_impl(name, mutex_file, datachannel_buffer_size, max_datachannel_buffers, [](){}) {}
-
-server_wire_container_impl::~server_wire_container_impl() {
-    boost::interprocess::shared_memory_object::remove(name_.c_str());
-    clean_up_();
-}
-
-tateyama::endpoint::ipc::server_wire_container::wire_container* server_wire_container_impl::get_request_wire() { return &request_wire_; }
-
-tateyama::endpoint::ipc::server_wire_container::response_wire_container& server_wire_container_impl::get_response_wire() { return response_wire_; }
-
 tateyama::endpoint::ipc::server_wire_container::unq_p_resultset_wires_conteiner server_wire_container_impl::create_resultset_wires(std::string_view name, std::size_t count) {
     try {
         return std::unique_ptr<resultset_wires_container_impl, resultset_deleter_type>{
@@ -542,23 +390,6 @@ tateyama::endpoint::ipc::server_wire_container::unq_p_resultset_wires_conteiner 
         LOG_LP(ERROR) << "running out of boost managed shared memory";
         throw std::runtime_error(ex.what());
     }
-}
-
-tateyama::endpoint::ipc::server_wire_container::garbage_collector* server_wire_container_impl::get_garbage_collector() {
-    return garbage_collector_impl_.get();
-}
-
-std::size_t server_wire_container_impl::proportional_memory_size(std::size_t datachannel_buffer_size, std::size_t max_datachannel_buffers) {
-    return (datachannel_buffer_size + data_channel_overhead) * max_datachannel_buffers + (request_buffer_size + response_buffer_size) + total_overhead;
-}
-
-void server_wire_container_impl::force_close() {
-    response_wire_.force_close();
-    garbage_collector_impl_->force_close();
-}
-
-std::unique_ptr<server_wire_container_impl::resultset_wires_container_impl> server_wire_container_impl::create_resultset_wires_for_client(std::string_view name) {
-    return std::make_unique<resultset_wires_container_impl>(managed_shared_memory_.get(), name, mtx_shm_);
 }
 
 void server_wire_container_impl::resultset_wire_container_impl::release(unq_p_resultset_wire_conteiner resultset_wire_conteiner) {
@@ -575,10 +406,6 @@ void server_wire_container_impl::resultset_wire_container_impl::release(unq_p_re
     } else {
         envelope_.write_complete();
     }
-}
-
-void server_wire_container_impl::resultset_wire_container_impl::write_complete() {
-    envelope_.write_complete();
 }
 
 connection_container::connection_container(std::string_view name, std::size_t threads, std::size_t admin_sessions)
@@ -600,28 +427,6 @@ connection_container::connection_container(std::string_view name, std::size_t th
         ss << "cannot create a database connection outlet named "sv << name << ", probably another server is running using the same database name"sv;
         throw std::runtime_error(ss.str());
     }
-}
-
-connection_container::~connection_container() {
-    boost::interprocess::shared_memory_object::remove(name_.c_str());
-}
-
-tateyama::common::wire::connection_queue& connection_container::get_connection_queue() {
-    return *connection_queue_;
-}
-
-std::size_t connection_container::pending_requests() const {
-    return connection_queue_->pending_requests();
-}
-
-std::size_t connection_container::session_id_accepted() const {
-    return connection_queue_->session_id_accepted();
-}
-
-std::size_t connection_container::fixed_memory_size(std::size_t n) {
-    std::size_t size = initial_size + (n * per_size); // exact size
-    size += initial_size / 2;                         // a little bit of leeway
-    return ((size / 4096) + 1) * 4096;                // round up to the page size
 }
 
 }  // namespace tateyama::endpoint::ipc::bootstrap

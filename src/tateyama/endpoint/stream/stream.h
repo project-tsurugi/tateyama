@@ -1,5 +1,5 @@
 /*
- * Copyright 2018-2025 Project Tsurugi.
+ * Copyright 2018-2026 Project Tsurugi.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -74,22 +74,34 @@ class stream_socket
          * @param slot the slot number of the message
          * @param payload the payload of the message
          */
-        recv_entry(unsigned char info, std::uint16_t slot, std::string payload);
+        recv_entry(unsigned char info, std::uint16_t slot, std::string payload)
+            : info_(info), slot_(slot), payload_(std::move(payload)) {
+        }
+
         /**
          * @brief Return the message type.
          * @return the message type
          */
-        [[nodiscard]] unsigned char info() const;
+        [[nodiscard]] unsigned char info() const {
+            return info_;
+        }
+
         /**
          * @brief Return the slot number.
          * @return the slot number
          */
-        [[nodiscard]] std::uint16_t slot() const;
+        [[nodiscard]] std::uint16_t slot() const {
+            return slot_;
+        }
+
         /**
          * @brief Return a copy of the payload.
          * @return the payload
          */
-        [[nodiscard]] std::string payload() const;
+        [[nodiscard]] std::string payload() const {
+            return payload_;
+        }
+
     private:
         unsigned char info_;
         std::uint16_t slot_;
@@ -139,6 +151,7 @@ public:
      * @param envelope the connection_socket that accepted this connection
      */
     explicit stream_socket(int socket, std::string_view info, connection_socket* envelope);
+
     /**
      * @brief Destruct the object.
      * @details Closes the socket, decrements the number of open sockets counted by the envelope,
@@ -161,7 +174,10 @@ public:
      * @return the result of waiting (payload, timeout, socket_closed, termination_request or illegal_message)
      * @throws std::runtime_error if poll() fails
      */
-    [[nodiscard]] await_result await(std::uint16_t& slot, std::string& payload);
+    [[nodiscard]] await_result await(std::uint16_t& slot, std::string& payload) {
+        unsigned char info{};
+        return await(info, slot, payload);
+    }
 
     /**
      * @brief Send a session response message to the client.
@@ -171,21 +187,30 @@ public:
      * @param body true to send it as RESPONSE_SESSION_PAYLOAD, false as RESPONSE_SESSION_BODYHEAD
      */
     void send(std::uint16_t slot, std::string_view payload, bool body);
+
     /**
      * @brief Mark the slot as sending and send RESPONSE_RESULT_SET_HELLO to the client.
      * @param slot the slot number of the result set
      * @param name the name of the result set
      */
     void send_result_set_hello(std::uint16_t slot, std::string_view name);
+
     /**
      * @brief Send RESPONSE_RESULT_SET_BYE to the client.
      * @param slot the slot number of the result set
      */
-    void send_result_set_bye(std::uint16_t slot);
+    void send_result_set_bye(std::uint16_t slot) {  // for RESPONSE_RESULT_SET_BYE
+        VLOG_LP(log_trace) << "<-- RESPONSE_RESULT_SET_BYE " << static_cast<std::uint32_t>(slot);
+        send_response(RESPONSE_RESULT_SET_BYE, slot, "");
+    }
+
     /**
      * @brief Send RESPONSE_SESSION_BYE_OK to the client, even after the session has been closed.
      */
-    void send_session_bye_ok();
+    void send_session_bye_ok() {  // for RESPONSE_SESSION_BYE_OK
+        VLOG_LP(log_trace) << "<-- RESPONSE_SESSION_BYE_OK ";
+        send_response(RESPONSE_SESSION_BYE_OK, 0, "", true);
+    }
 
     /**
      * @brief Send a result set data message (RESPONSE_RESULT_SET_PAYLOAD) followed by a delimiter.
@@ -197,6 +222,7 @@ public:
      * @param payload the result set data
      */
     void send(std::uint16_t slot, unsigned char writer, std::string_view payload);
+
     /**
      * @brief Send a RESPONSE_RESULT_SET_PAYLOAD message with zero length payload, used as a delimiter.
      * @param slot the slot number of the result set
@@ -220,14 +246,19 @@ public:
      * @brief Return the connection information given at construction.
      * @return the connection information (address:port of the client)
      */
-    [[nodiscard]] std::string_view connection_info() const;
+    [[nodiscard]] std::string_view connection_info() const {
+        return connection_info_;
+    }
 
     /**
      * @brief Return whether the result set of the slot is being sent.
      * @param slot the slot number
      * @return true if the slot is in sending status, false if the client has closed it or it has finished
      */
-    [[nodiscard]] bool is_sending(std::uint16_t slot) const;
+    [[nodiscard]] bool is_sending(std::uint16_t slot) const {
+        std::unique_lock<std::mutex> lock(slot_mutex_);
+        return sending_.at(slot) == sending_status::sending;
+    }
 
 private:
     int socket_;
@@ -245,7 +276,9 @@ private:
     connection_socket* envelope_;
 
     await_result await(unsigned char& info, std::uint16_t& slot, std::string& payload);
-    std::size_t strip(char c);
+    std::size_t strip(char c) {
+        return (static_cast<std::uint32_t>(c) & 0xff);  // NOLINT
+    }
 
     [[nodiscard]] bool recv(std::string& payload);
     [[nodiscard]] bool recv(char* to, std::size_t size);
@@ -280,6 +313,7 @@ public:
      * @param socket_limit the maximum number of open stream_sockets above which new connections are not accepted
      * @throws std::runtime_error if the pipe cannot be created or bind() fails
      */
+
     connection_socket(std::uint32_t port, std::size_t timeout, std::size_t socket_limit);
     /**
      * @brief Construct a new object listening on the given port with the default socket limit.
@@ -287,17 +321,25 @@ public:
      * @param timeout the timeout of select() in accept() in milliseconds
      * @throws std::runtime_error if the pipe cannot be created or bind() fails
      */
-    connection_socket(std::uint32_t port, std::size_t timeout);
+
+    connection_socket(std::uint32_t port, std::size_t timeout)
+        : connection_socket(port, timeout, default_socket_limit) {}
     /**
      * @brief Construct a new object listening on the given port with a 1000 ms timeout and the default socket limit.
      * @param port the port number to listen on
      * @throws std::runtime_error if the pipe cannot be created or bind() fails
      */
-    explicit connection_socket(std::uint32_t port);  // for tests
+    explicit connection_socket(std::uint32_t port)
+        : connection_socket(port, 1000, default_socket_limit) {}  // for tests
+
     /**
      * @brief Destruct the object, closing the listening socket (unless closed by close()) and the pipe.
      */
-    ~connection_socket();
+    ~connection_socket() {
+                                                         close();
+                                                         ::close(pair_[0]);
+                                                         ::close(pair_[1]);
+                                                     }
 
     /**
      * @brief Copy and move constructers are deleted.
@@ -320,7 +362,11 @@ public:
     /**
      * @brief Request termination of accept() by writing to the pipe.
      */
-    void request_terminate();
+    void request_terminate() {
+        if (write(pair_[1], "q", 1) <= 0) {
+            LOG_LP(ERROR) << "fail to request terminate";
+        }
+    }
 
     /**
      * @brief Close the listening socket.
@@ -341,9 +387,17 @@ private:
 
     friend class stream_socket;
 
-    [[nodiscard]] bool is_socket_available();
-    bool wait_socket_available();
-    void notify_of_close();
+    [[nodiscard]] bool is_socket_available() {
+        return num_open_.load() < socket_limit_;
+    }
+    bool wait_socket_available() {
+        std::unique_lock<std::mutex> lock(num_mutex_);
+        return num_condition_.wait_for(lock, std::chrono::seconds(5), [this](){ return is_socket_available(); });
+    }
+    void notify_of_close() {
+        std::unique_lock<std::mutex> lock(num_mutex_);
+        num_condition_.notify_one();
+    }
 };
 
 }

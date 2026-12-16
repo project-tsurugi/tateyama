@@ -1,5 +1,5 @@
 /*
- * Copyright 2018-2024 Project Tsurugi.
+ * Copyright 2018-2026 Project Tsurugi.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -41,35 +41,24 @@ public:
      */
     stream_endpoint() = default;
 
-    /**
-     * @brief destruct the object
-     */
-    ~stream_endpoint() override;
+    ~stream_endpoint() override {
+        VLOG(log_info) << "/:tateyama:lifecycle:component:<dtor> " << component_label;
+    }
 
     stream_endpoint(stream_endpoint const& other) = delete;
     stream_endpoint& operator=(stream_endpoint const& other) = delete;
     stream_endpoint(stream_endpoint&& other) noexcept = delete;
     stream_endpoint& operator=(stream_endpoint&& other) noexcept = delete;
 
-    /**
-     * @brief setup the component (the state will be `ready`)
-     */
     bool setup(environment& env) override;
 
-    /**
-     * @brief start the component (the state will be `activated`)
-     */
     bool start(environment& env) override;
 
-    /**
-     * @brief shutdown the component (the state will be `deactivated`)
-     */
     bool shutdown(environment& env) override;
 
-    /**
-     * @see `tateyama::framework::component::label()`
-     */
-    [[nodiscard]] std::string_view label() const noexcept override;
+    [[nodiscard]] std::string_view label() const noexcept override {
+        return component_label;
+    }
 
 private:
     std::shared_ptr<tateyama::endpoint::stream::bootstrap::stream_listener> listener_;

@@ -1,5 +1,5 @@
 /*
- * Copyright 2018-2025 Project Tsurugi.
+ * Copyright 2018-2026 Project Tsurugi.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,60 +18,6 @@
 
 namespace tateyama::endpoint::common {
 
-request::blob_info_impl::blob_info_impl(std::string_view channel_name, std::filesystem::path path, bool temporary)
-    : channel_name_(channel_name), path_(std::move(path)), temporary_(temporary) {
-}
-
-std::string_view request::blob_info_impl::channel_name() const noexcept {
-    return channel_name_;
-}
-
-std::filesystem::path request::blob_info_impl::path() const noexcept {
-    return path_;
-}
-
-bool request::blob_info_impl::is_temporary() const noexcept {
-    return temporary_;
-}
-
-void request::blob_info_impl::dispose() {
-}
-
-request::request(tateyama::endpoint::common::resources& resources,
-        std::size_t local_id,
-        const configuration& conf)
-    : session_info_(resources.session_info()), session_store_(resources.session_store()), session_variable_set_(resources.session_variable_set()),
-      resources_(resources), local_id_(local_id), start_at_(std::chrono::system_clock::now()), conf_(conf) {
-}
-
-std::size_t request::session_id() const {
-    return session_id_;
-}
-
-std::size_t request::service_id() const {
-    return service_id_;
-}
-
-tateyama::api::server::database_info const& request::database_info() const noexcept {
-    return conf_.database_info();
-}
-
-tateyama::api::server::session_info const& request::session_info() const noexcept {
-    return session_info_;
-}
-
-tateyama::api::server::session_store& request::session_store() noexcept {
-    return session_store_;
-}
-
-tateyama::session::session_variable_set& request::session_variable_set() noexcept {
-    return session_variable_set_;
-}
-
-std::size_t request::local_id() const noexcept {
-    return local_id_;
-}
-
 bool request::has_blob(std::string_view channel_name) const noexcept {
     if (blob_error_ != blob_error::ok) {
         return false;
@@ -88,14 +34,6 @@ tateyama::api::server::blob_info const& request::get_blob(std::string_view name)
         return *blob_info_;
     }
     throw std::runtime_error("not found any blob entry with the given name");
-}
-
-std::chrono::system_clock::time_point request::start_at() const noexcept {
-    return start_at_;
-}
-
-request::blob_error request::get_blob_error() const noexcept {
-    return blob_error_;
 }
 
 std::string request::blob_error_message() const noexcept {
@@ -152,10 +90,6 @@ void request::parse_framework_header(std::string_view message, parse_result& res
         return;
     }
     throw std::runtime_error("error occurred while parsing a request message in Protocol Buffers");
-}
-
-request::blob_handler::blob_handler(request* r, const std::string& name, bool temporary, const endpoint::common::resources& res)
-    : request_(r), name_(name), temporary_(temporary), resources_(res) {
 }
 
 request::blob_error request::blob_handler::operator()(const std::string &value) {
@@ -237,10 +171,6 @@ std::string_view request::blob_transfer_mode() const noexcept {
         case endpoint::common::resources::blob_transfer_type::blob_relay_streaming: return "blob_relay_streaming"sv;
         default: return "do not use"sv;
     }
-}
-
-bool request::is_readable(const std::filesystem::path& p) {
-    return access(p.c_str(), R_OK) == 0;
 }
 
 std::string_view request::to_string_view(blob_error value) const noexcept {

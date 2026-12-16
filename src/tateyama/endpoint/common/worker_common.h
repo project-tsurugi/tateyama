@@ -1,5 +1,5 @@
 /*
- * Copyright 2018-2025 Project Tsurugi.
+ * Copyright 2018-2026 Project Tsurugi.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -78,7 +78,11 @@ public:
      * @brief run the given function in a new worker thread
      * @param func the function to run
      */
-    void invoke(std::function<void(void)> func);
+    void invoke(std::function<void(void)> func) {
+        task_ = std::packaged_task<void()>(std::move(func));
+        future_ = task_.get_future();
+        thread_ = std::thread(std::move(task_));
+    }
 
     /**
      * @brief returns whether the function started by invoke() has finished
@@ -116,7 +120,9 @@ public:
     /**
      * @brief returns session id
      */
-    [[nodiscard]] std::size_t session_id() const noexcept;
+    [[nodiscard]] std::size_t session_id() const noexcept {
+        return resources_.session_id();
+    }
 
 protected:
     const connection_type connection_type_; // NOLINT
@@ -159,7 +165,9 @@ protected:
                                const std::shared_ptr<tateyama::api::server::response>& res,
                                std::size_t index);
 
-    [[nodiscard]] bool shutdown_from_client() const noexcept;
+    [[nodiscard]] bool shutdown_from_client() const noexcept {
+        return complete_shutdown_from_client_;
+    }
 
     void shutdown_complete();
 
@@ -170,7 +178,12 @@ protected:
     /**
      * @brief returns whether a shutdown has been requested, without side effects unlike check_shutdown_request()
      */
-    [[nodiscard]] bool is_shutdown_requested() const;
+
+    [[nodiscard]] bool is_shutdown_requested() const {
+        auto sr = session_context_->shutdown_request();
+        return (sr == tateyama::session::shutdown_request_type::graceful) ||
+            (sr == tateyama::session::shutdown_request_type::forceful);
+    }
 
     bool check_shutdown_request();
 
@@ -189,7 +202,9 @@ protected:
 
     void update_expiration_time(bool force = false);
     bool is_expiration_time_over();
-    tateyama::endpoint::common::resources& resources();
+    tateyama::endpoint::common::resources& resources() {
+        return resources_;
+    }
 
 private:
     constexpr static std::uint64_t ENDPOINT_BROKER_SERVICE_MESSAGE_VERSION_MAJOR = 0;
@@ -211,7 +226,11 @@ private:
     bool complete_shutdown_from_client_{};
 
     bool is_all_request_completed();
-    void dump_message(std::ostream& os, std::string_view message);
+    void dump_message(std::ostream& os, std::string_view message) {
+        for (auto&& c: message) {
+            os << std::hex << std::setw(2) << std::setfill('0') << (static_cast<std::uint32_t>(c) & 0xffU) << " ";
+        }
+    }
 };
 
 }  // tateyama::endpoint::common

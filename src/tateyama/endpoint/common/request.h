@@ -1,5 +1,5 @@
 /*
- * Copyright 2018-2025 Project Tsurugi.
+ * Copyright 2018-2026 Project Tsurugi.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -49,27 +49,21 @@ class request : public tateyama::api::server::request {
          * @param path the path of the blob file
          * @param temporary whether the blob file is temporary
          */
-        blob_info_impl(std::string_view channel_name, std::filesystem::path path, bool temporary);
+        blob_info_impl(std::string_view channel_name, std::filesystem::path path, bool temporary)
+            : channel_name_(channel_name), path_(std::move(path)), temporary_(temporary) {
+        }
         
-        /**
-         * @brief returns the blob channel name
-         * @return the channel name
-         */
-        [[nodiscard]] std::string_view channel_name() const noexcept override;
-        /**
-         * @brief returns the path of the blob file
-         * @return the file path
-         */
-        [[nodiscard]] std::filesystem::path path() const noexcept override;
-        /**
-         * @brief returns whether the blob file is temporary
-         * @return true if the blob file is temporary
-         */
-        [[nodiscard]] bool is_temporary() const noexcept override;
-        /**
-         * @brief does nothing in this implementation
-         */
-        void dispose() override;
+        [[nodiscard]] std::string_view channel_name() const noexcept override {
+            return channel_name_;
+        }
+        [[nodiscard]] std::filesystem::path path() const noexcept override {
+            return path_;
+        }
+        [[nodiscard]] bool is_temporary() const noexcept override {
+            return temporary_;
+        }
+        void dispose() override {
+        }
     private:
         const std::string channel_name_{};
         const std::filesystem::path path_{};
@@ -94,83 +88,65 @@ public:
      */
     request(tateyama::endpoint::common::resources& resources,
             std::size_t local_id,
-            const configuration& conf);
+            const configuration& conf)
+        : session_info_(resources.session_info()), session_store_(resources.session_store()), session_variable_set_(resources.session_variable_set()),
+          resources_(resources), local_id_(local_id), start_at_(std::chrono::system_clock::now()), conf_(conf) {
+    }
 
-    /**
-     * @brief returns the session id taken from the framework header
-     * @return the session id
-     */
-    [[nodiscard]] std::size_t session_id() const override;
+    [[nodiscard]] std::size_t session_id() const override {
+        return session_id_;
+    }
 
-    /**
-     * @brief returns the service id taken from the framework header
-     * @return the service id
-     */
-    [[nodiscard]] std::size_t service_id() const override;
+    [[nodiscard]] std::size_t service_id() const override {
+        return service_id_;
+    }
 
-    /**
-     * @brief returns the database info held by the configuration
-     * @return the database info
-     */
-    [[nodiscard]] tateyama::api::server::database_info const& database_info() const noexcept override;
+    [[nodiscard]] tateyama::api::server::database_info const& database_info() const noexcept override {
+        return conf_.database_info();
+    }
 
-    /**
-     * @brief returns the session info of the session
-     * @return the session info
-     */
-    [[nodiscard]] tateyama::api::server::session_info const& session_info() const noexcept override;
+    [[nodiscard]] tateyama::api::server::session_info const& session_info() const noexcept override {
+        return session_info_;
+    }
 
-    /**
-     * @brief returns the session store of the session
-     * @return the session store
-     */
-    [[nodiscard]] tateyama::api::server::session_store& session_store() noexcept override;
+    [[nodiscard]] tateyama::api::server::session_store& session_store() noexcept override {
+        return session_store_;
+    }
 
-    /**
-     * @brief returns the session variable set of the session
-     * @return the session variable set
-     */
-    [[nodiscard]] tateyama::session::session_variable_set& session_variable_set() noexcept override;
+    [[nodiscard]] tateyama::session::session_variable_set& session_variable_set() noexcept override {
+        return session_variable_set_;
+    }
 
-    /**
-     * @brief returns the local id of this request
-     * @return the local id
-     */
-    [[nodiscard]] std::size_t local_id() const noexcept override;
+    [[nodiscard]] std::size_t local_id() const noexcept override {
+        return local_id_;
+    }
 
-    /**
-     * @brief returns whether a blob with the given channel name was received
-     * @param channel_name the blob channel name
-     * @return true if the blob exists, false if not found or a blob error has occurred
-     */
     [[nodiscard]] bool has_blob(std::string_view channel_name) const noexcept override;
 
-    /**
-     * @brief returns the blob info for the given channel name
-     * @details the returned object is held in this request and is replaced by the next call.
-     * @param name the blob channel name
-     * @return the blob info
-     * @throws std::runtime_error if a blob error has occurred or the blob is not found
-     */
     [[nodiscard]] tateyama::api::server::blob_info const& get_blob(std::string_view name) const override;
 
     /**
      * @brief returns the time when this request was created
      * @return the request start time
      */
-    [[nodiscard]] std::chrono::system_clock::time_point start_at() const noexcept;
+    [[nodiscard]] std::chrono::system_clock::time_point start_at() const noexcept {
+        return start_at_;
+    }
 
     /**
      * @brief returns the error that occurred while receiving blobs
      * @return the blob error, blob_error::ok if none
      */
-    [[nodiscard]] blob_error get_blob_error() const noexcept;
+    [[nodiscard]] blob_error get_blob_error() const noexcept {
+        return blob_error_;
+    }
 
     /**
      * @brief returns the message describing the blob error
      * @return the error message including the blob transfer mode and the causing file (if known), or an empty string if no error
      */
     [[nodiscard]] std::string blob_error_message() const noexcept;
+
     /**
      * @brief remove the blobs received via blob relay streaming from the blob session
      * @details an exception thrown during removal is logged and not propagated.
@@ -209,7 +185,9 @@ private:
          * @param temporary whether the blob file is temporary
          * @param res the session resources
          */
-        blob_handler(request* r, const std::string& name, bool temporary, const endpoint::common::resources& res);
+        blob_handler(request* r, const std::string& name, bool temporary, const endpoint::common::resources& res)
+            : request_(r), name_(name), temporary_(temporary), resources_(res) {
+        }
 
         /**
          * @brief handle a blob passed by file path (privileged mode)
@@ -219,6 +197,7 @@ private:
          * otherwise the error found when checking the file
          */
         [[nodiscard]] blob_error operator()(const std::string &value);
+
         /**
          * @brief handle a blob passed by blob relay reference (blob_relay_streaming mode)
          * @details looks up the object in the blob session, checks the file and its tag, and on success registers
@@ -242,7 +221,9 @@ private:
 
     [[nodiscard]] std::string_view blob_transfer_mode() const noexcept;
 
-    [[nodiscard]] static bool is_readable(const std::filesystem::path& p);
+    [[nodiscard]] static bool is_readable(const std::filesystem::path& p) {
+        return access(p.c_str(), R_OK) == 0;
+    }
 
     std::vector<data_relay_grpc::common::blob_session::blob_id_type> blob_object_ids_{};
 

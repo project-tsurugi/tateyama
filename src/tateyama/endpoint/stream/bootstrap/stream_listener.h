@@ -1,5 +1,5 @@
 /*
- * Copyright 2018-2024 Project Tsurugi.
+ * Copyright 2018-2026 Project Tsurugi.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -65,44 +65,27 @@ public:
      */
     explicit stream_listener(tateyama::framework::environment& env);
 
-    /**
-     * @brief Destruct the object, closing the listening socket.
-     */
-    ~stream_listener() override;
+    ~stream_listener() override {
+        connection_socket_->close();
+    }
 
     stream_listener(stream_listener const& other) = delete;
     stream_listener& operator=(stream_listener const& other) = delete;
     stream_listener(stream_listener&& other) noexcept = delete;
     stream_listener& operator=(stream_listener&& other) noexcept = delete;
 
-    /**
-     * @brief Body of the listener thread.
-     * @details Accepts connections and starts a stream_worker thread for each of them until
-     * termination is requested. If all worker entries are in use, a worker that declines the session
-     * is started instead. On termination, requests the workers to terminate and waits for them.
-     */
     void operator()() override;
 
-    /**
-     * @brief Wait on the startup barrier shared with the listener thread.
-     */
-    void arrive_and_wait() override;
+    void arrive_and_wait() override {
+        sync.wait();
+    }
 
-    /**
-     * @brief Request the listener thread to terminate.
-     */
-    void terminate() override;
+    void terminate() override {
+        connection_socket_->request_terminate();
+    }
 
-    /**
-     * @brief Print diagnostics of the live sessions and the connection status.
-     * @param os the output stream
-     */
     void print_diagnostic(std::ostream& os) override;
 
-    /**
-     * @brief Apply the callback function to the ongoing requests of the workers not terminated.
-     * @param func the callback function that receives session_id and request
-     */
     void foreach_request(const callback& func) override;
 
 private:

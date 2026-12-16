@@ -1,5 +1,5 @@
 /*
- * Copyright 2018-2024 Project Tsurugi.
+ * Copyright 2018-2026 Project Tsurugi.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -42,7 +42,10 @@ public:
     /**
      * @brief Mark the shutdown of this worker completed and notify the response wire of the shutdown.
      */
-    void delete_hook();
+    void delete_hook() {
+        shutdown_complete();
+        wire_->get_response_wire().notify_shutdown();
+    }
 
     /**
      * @brief Process the requests of the session until the session ends.
@@ -65,11 +68,18 @@ private:
     std::unique_ptr<server_wire_container_impl> wire_;
     server_wire_container_impl::wire_container_impl* request_wire_container_;
     const tateyama::endpoint::common::configuration& conf_;
+
     bool notify_expiration_time_over_{};
 
-    void resultset_force_close() override;
+    void resultset_force_close() override {
+        wire_->get_garbage_collector()->force_close();
+    }
 
-    bool has_incomplete_resultset() override;
+    bool has_incomplete_resultset() override {
+        auto* gc = wire_->get_garbage_collector();
+        gc->dump();
+        return !gc->empty();
+    }
 
     bool handle_peep_exception();
     void on_response_completed(std::size_t index);

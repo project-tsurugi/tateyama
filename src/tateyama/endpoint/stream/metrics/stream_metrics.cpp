@@ -35,14 +35,4 @@ stream_metrics::stream_metrics(tateyama::framework::environment& env)
       {
 }
 
-void stream_metrics::increase() noexcept {
-    count_++;
-    session_count_ = static_cast<double>(count_.load());
-}
-
-void stream_metrics::decrease() noexcept {
-    count_--;
-    session_count_ = static_cast<double>(count_.load());
-}
-
 }  // namespace tateyama::endpoint::stream::metrics

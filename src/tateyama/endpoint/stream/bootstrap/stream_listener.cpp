@@ -1,5 +1,5 @@
 /*
- * Copyright 2018-2024 Project Tsurugi.
+ * Copyright 2018-2026 Project Tsurugi.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -111,10 +111,6 @@ stream_listener::stream_listener(tateyama::framework::environment& env)
               << "whether permission to handle blobs in privileged mode is granted or not.";
 }
 
-stream_listener::~stream_listener() {
-    connection_socket_->close();
-}
-
 void stream_listener::operator()() {
     pthread_setname_np(pthread_self(), "tcp_listener");
     session_id_ = 0x1000000000000000LL;  // initial value
@@ -198,14 +194,6 @@ void stream_listener::operator()() {
         }
     }
     confirm_workers_termination();
-}
-
-void stream_listener::arrive_and_wait() {
-    sync.wait();
-}
-
-void stream_listener::terminate() {
-    connection_socket_->request_terminate();
 }
 
 void stream_listener::print_diagnostic(std::ostream& os) {

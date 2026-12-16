@@ -1,5 +1,5 @@
 /*
- * Copyright 2018-2024 Project Tsurugi.
+ * Copyright 2018-2026 Project Tsurugi.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -39,43 +39,42 @@ public:
      * @param index the index (slot) of this response
      * @param conf the worker configuration
      */
-    response(std::size_t index, const configuration& conf);
+    response(std::size_t index, const configuration& conf)
+        : index_(index), conf_(conf) {
+    }
 
-    /**
-     * @brief set the session id
-     * @param id the session id
-     */
-    void session_id(std::size_t id) override;
+    void session_id(std::size_t id) override {
+        session_id_ = id;
+    }
 
-    /**
-     * @brief returns whether cancel has been requested
-     * @return true if cancel() has been called
-     */
-    [[nodiscard]] bool check_cancel() const override;
+    [[nodiscard]] bool check_cancel() const override {
+        return cancel_;
+    }
 
-    /**
-     * @brief add a blob to this response
-     * @param blob the blob info
-     * @return status::ok on success, status::operation_denied if privileged blob transfer is not allowed,
-     * status::unknown if an exception occurred while adding
-     */
     tateyama::status add_blob(std::unique_ptr<tateyama::api::server::blob_info> blob) override;
 
     /**
      * @brief set the cancel flag of this response
      */
-    void cancel() noexcept;
+    void cancel() noexcept {
+        VLOG_LP(log_trace) << "set cancel flag for session " << session_id_;
+        cancel_ = true;
+    }
 
     /**
      * @brief returns whether this response has completed
      * @return true if set_completed() has been called and no data channel is held, false otherwise
      */
-    [[nodiscard]] bool is_completed() noexcept;
+    [[nodiscard]] bool is_completed() noexcept {
+        return completed_ && !data_channel_;
+    }
 
     /**
      * @brief mark this response as completed
      */
-    void set_completed() noexcept;
+    void set_completed() noexcept {
+        completed_ = true;
+    }
 
     /**
      * @brief returns a label describing the data channel state
@@ -126,7 +125,9 @@ protected:
 
     std::set<std::unique_ptr<tateyama::api::server::blob_info>, pointer_comp<tateyama::api::server::blob_info>> blobs_{};  // NOLINT(cppcoreguidelines-non-private-member-variables-in-classes,misc-non-private-member-variables-in-classes)
 
-    void set_state(state s);
+    void set_state(state s) {
+        state_ = s;
+    }
 
 private:
     const configuration& conf_;

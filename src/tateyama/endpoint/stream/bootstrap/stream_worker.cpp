@@ -1,5 +1,5 @@
 /*
- * Copyright 2018-2025 Project Tsurugi.
+ * Copyright 2018-2026 Project Tsurugi.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -221,16 +221,6 @@ void stream_worker::run()  // NOLINT(readability-function-cognitive-complexity)
     VLOG(log_debug_timing_event) << "/:tateyama:timing:session:finished " << session_id();
 }
 
-bool stream_worker::terminate(tateyama::session::shutdown_request_type type) {
-    VLOG_LP(log_trace) << "send terminate request: session_id = " << std::to_string(session_id());
-
-    return request_shutdown(type);
-}
-
-}
-
-namespace tateyama::endpoint::stream::bootstrap {
-
 stream_worker::stream_worker(tateyama::framework::routing_service& service,
               const tateyama::endpoint::common::configuration& conf,
               std::size_t session_id,
@@ -268,13 +258,6 @@ void stream_worker::notify_of_decline(tateyama::proto::endpoint::request::Reques
     default:
         notify_client(response, tateyama::proto::diagnostics::Code::INVALID_REQUEST, "invalid request for handshake phase");
     }
-}
-
-void stream_worker::resultset_force_close() {
-}
-
-bool stream_worker::has_incomplete_resultset() {
-    return false;
 }
 
 }  // namespace tateyama::endpoint::stream::bootstrap

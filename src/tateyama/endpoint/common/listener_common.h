@@ -38,12 +38,20 @@ public:
     /**
      * @brief create empty object
      */
-    explicit listener_common(tateyama::framework::environment& env);
+    explicit listener_common(tateyama::framework::environment& env)
+        : cfg_(env.configuration()),
+          router_(env.service_repository().find<framework::routing_service>()),
+          status_(env.resource_repository().find<status_info::resource::bridge>()) {
+    }
 
     /**
      * @brief create empty object for test (use this CTOR in test only)
      */
-    explicit listener_common();
+    explicit listener_common()
+        : cfg_(nullptr),
+          router_(nullptr),
+          status_(nullptr) {
+    }
 
     /**
      * @brief destruct the object

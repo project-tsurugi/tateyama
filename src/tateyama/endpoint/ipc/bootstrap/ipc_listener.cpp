@@ -1,5 +1,5 @@
 /*
- * Copyright 2018-2025 Project Tsurugi.
+ * Copyright 2018-2026 Project Tsurugi.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -223,14 +223,6 @@ void ipc_listener::operator()() {
         }
     }
     confirm_workers_termination();
-}
-
-void ipc_listener::arrive_and_wait() {
-    sync.wait();
-}
-
-void ipc_listener::terminate() {
-    container_->get_connection_queue().request_terminate();
 }
 
 void ipc_listener::print_diagnostic(std::ostream& os) {
