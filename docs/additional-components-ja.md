@@ -176,6 +176,12 @@ install(TARGETS example-component LIBRARY DESTINATION lib)
 > 含めない場合は、インストールを移動しなくてもその依存を見つけられずに起動に失敗し、絶対パスを指定した場合は、インストールを移動すると起動に失敗する。
 > 依存が Tsurugi 自身の読み込むライブラリ (Tateyama や glog など) のみであればこの指定がなくても動作するが、Tsurugi のインストールを再配置できるように、`$ORIGIN` を含めることを推奨する。
 
+<!-- -->
+
+> [!NOTE]
+> 例では `MODULE` を用いて追加ライブラリをビルドしているが、このライブラリを参照するほかのライブラリが存在する場合、`SHARED` 等を指定する必要がある。
+> また、追加ライブラリ内で単体テストを行う場合は、[追加ライブラリ内での単体テスト](#追加ライブラリ内での単体テスト)を参照。
+
 ### 設定の既定値の登録
 
 追加ライブラリはインストール先に配置しただけでは Tsurugi からは読み込まれず、構成定義 (`tsurugi.ini`) の既定値に追加ライブラリ用の設定を追加することで有効化できる。
@@ -319,6 +325,55 @@ tateyama-bootstrap を `-DINSTALL_EXAMPLES=ON` でビルドすると、追加ラ
   * また、 `lib` のサブディレクトリに配置した場合、追加ライブラリとして指定できない (`dev_additional_library` はサブディレクトリのパスを指定できない)
 * 追加ライブラリはロードされたのち、Tsurugi のプロセス終了まで閉じない
 * Protocol Buffers の生成コードを含む追加ライブラリは、次節 [Protocol Buffers を利用する追加ライブラリ](#protocol-buffers-を利用する追加ライブラリ) の規則に従うこと
+
+### 追加ライブラリ内での単体テスト
+
+追加ライブラリのビルド時に `-fvisibility=hidden` を指定した場合、追加ライブラリ内の関数は既定で非公開となるため、単体テストを行う際には以下のいずれかが必要となる:
+
+* 単体テスト対象のシンボルを公開する
+* オブジェクトライブラリを単体テストとリンクする
+* 単体テスト用に visibility を変更してビルドする (非推奨)
+
+以下は、CMake でオブジェクトライブラリを用いて追加ライブラリの単体テストを行う場合の構成例である:
+
+```cmake
+add_library(example-component-objects OBJECT example_component.cpp)
+target_link_libraries(example-component-objects
+    PUBLIC tateyama-shirakami-engine
+    PUBLIC glog::glog
+)
+set_target_properties(example-component-objects
+    PROPERTIES
+        POSITION_INDEPENDENT_CODE ON
+        # visibility is decided when compiling, so specify it on the object library
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON
+)
+
+# the additional library
+add_library(example-component MODULE)
+target_link_libraries(example-component PRIVATE example-component-objects)
+set_target_properties(example-component
+    PROPERTIES
+        OUTPUT_NAME "tsurugi-example-component"
+        # find the libraries in the same directory, even if the installation directory is moved
+        INSTALL_RPATH "\$ORIGIN"
+)
+
+# the tests
+add_executable(example-component-test example_component_test.cpp)
+target_link_libraries(example-component-test PRIVATE example-component-objects)
+```
+
+上記のように、オブジェクトライブラリのターゲットを `*-objects` として定義し、成果物のライブラリ (`MODULE`) とテスト用の実行ファイルからリンクする。
+
+`-fvisibility=hidden` に該当する `CXX_VISIBILITY_PRESET hidden` や、`VISIBILITY_INLINES_HIDDEN ON` の指定はオブジェクトライブラリ側に行い、`MODULE` 側にはそれ以外の設定を行う。
+
+このように書けば、テスト (例では `example-component-test`) はライブラリの内部関数にアクセスできる。
+なお、この形のテストは追加ライブラリとしての読み込みを経由しないため、追加ライブラリとして読み込めることは別途確認すること。
+
+> [!NOTE]
+> オブジェクトライブラリを経由しない場合、`MODULE` ではなく `SHARED` のライブラリとしてビルドする必要がある。
 
 ### Protocol Buffers を利用する追加ライブラリ
 
