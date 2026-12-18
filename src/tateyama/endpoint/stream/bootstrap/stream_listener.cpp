@@ -158,6 +158,7 @@ void stream_listener::operator()() {
                     } catch(std::exception &ex) {
                         LOG(ERROR) << "stream_endpoint worker thread got an exception: " << ex.what();
                     }
+                    worker->delete_hook();
                 });
                 LOG_LP(INFO) << "the number of sessions exceeded the limit (" << workers_.size() << ")";
             } catch (std::runtime_error &ex) {
@@ -180,11 +181,13 @@ void stream_listener::operator()() {
                         LOG(ERROR) << "stream_endpoint worker thread got an exception: " << ex.what();
                     }
                     worker->dispose_session_store();
+                    auto* wp = worker.get();
                     {
                         std::unique_lock<std::mutex> lock_w(mtx_workers_);
                         std::unique_lock<std::mutex> lock_u(mtx_undertakers_);
                         undertakers_.emplace(std::move(worker));
                     }
+                    wp->delete_hook();
                     stream_metrics_.decrease();
                 });
                 session_id_++;

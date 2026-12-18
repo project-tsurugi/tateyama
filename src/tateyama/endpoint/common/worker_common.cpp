@@ -44,6 +44,9 @@ worker_common::~worker_common() {
 }
 
 bool worker_common::is_terminated() const {
+    if (!shutdown_completed_.load()) {
+        return false;
+    }
     // future_ has no shared state until invoke() is called, and wait_for() on it throws std::future_error.
     // The listener may call this (e.g. through print_diagnostic()) between the creation of a worker and invoke().
     if (!future_.valid()) {
@@ -588,6 +591,7 @@ void worker_common::shutdown_complete() {
         }
         complete_shutdown_from_client_ = true;
     }
+    shutdown_completed_.store(true);
 }
 
 bool worker_common::register_reqres(std::size_t slot, const std::shared_ptr<tateyama::endpoint::common::request>& request, const std::shared_ptr<tateyama::endpoint::common::response>& response) noexcept {
