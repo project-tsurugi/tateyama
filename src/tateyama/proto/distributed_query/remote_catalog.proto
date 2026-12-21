@@ -99,10 +99,20 @@ message RemoteSchema {
     repeated uint64 aggregate_function_index_list = 5;
 }
 
+enum RemoteColumnFeature {
+    REMOTE_COLUMN_FEATURE_UNSPECIFIED = 0;
+    // Defined by the system, such as the generated key of a table without a primary key.
+    REMOTE_COLUMN_FEATURE_SYNTHESIZED = 1;
+    // Not visible to users: excluded from SELECT * and not referable by name.
+    REMOTE_COLUMN_FEATURE_HIDDEN = 2;
+    REMOTE_COLUMN_FEATURE_READ_ONLY = 3;
+}
+
 message RemoteColumn {
     string column_name = 1;
     RemoteDataType data_type = 2;
     bool nullable = 3;
+    repeated RemoteColumnFeature features = 4;
 }
 
 message RemoteTable {
