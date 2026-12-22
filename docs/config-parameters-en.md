@@ -110,6 +110,7 @@ Target component
 |dev_enable_partitioned_table| Boolean (true/false) | Whether to accept the partitioned table statements (`CREATE TABLE ... PARTITION BY`, `ALTER TABLE ... DROP PARTITION`). The default value is false. | This is for development and may be deleted in the future. |
 |dev_compiler_stack_guard_size_kb| Integer | The size in KiB of the stack guard region where the SQL compiler runs. If compiling a complex SQL statement exhausts the region, the statement fails with an error. If 0, the stack guard is not used. Otherwise it must be greater than `dev_compiler_stack_guard_margin_kb` and at most 2097152 (2 GiB). The default value is 8192. | This is for development and may be deleted in the future. |
 |dev_compiler_stack_guard_margin_kb| Integer | The size in KiB of the margin kept at the end of the stack guard region. An error is raised if the rest of the region is less than this. It must be at least 64, and less than `dev_compiler_stack_guard_size_kb` unless that is 0. The default value is 256. | This is for development and may be deleted in the future. |
+|dev_compiler_tree_depth_limit| Integer | The limit of the depth of the syntax tree that the SQL compiler accepts. If 0, the depth is not limited. The default value is 3000. | This is for development and may be deleted in the future. |
 
 ## udf section
 
