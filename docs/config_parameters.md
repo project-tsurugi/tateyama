@@ -108,6 +108,8 @@ parameter=value
 |dev_index_max_early_stop_limit_count| 整数 | SQLコンパイラが `ORDER BY ... LIMIT n` の文で、見積りと比べずに順序を満たすインデックスを選ぶ n の上限。0以上。`dev_enable_scan_limit=true` の場合のみ有効。デフォルトは 10000。 | 開発用のため将来的に削除/変更される可能性あり|
 |dev_table_metadata_lock_shards| 整数 | 表のメタデータ(表とインデックスの定義)を参照する際の、読み手のロックの分割数。1以上。省略または値が空の場合はSQLコンパイラの既定値(現在は16)。 | 開発用のため将来的に削除/変更される可能性あり|
 |dev_enable_partitioned_table| ブール(true/false) | パーティション化テーブルの文(`CREATE TABLE ... PARTITION BY`、`ALTER TABLE ... DROP PARTITION`)を受け付けるか。デフォルトはfalse。 | 開発用のため将来的に削除/変更される可能性あり|
+|dev_compiler_stack_guard_size_kb| 整数 | SQLコンパイラを実行するスタックガード区画の大きさ(KiB)。複雑なSQL文のコンパイルで区画を使い切ると、その文はエラーになる。0の場合はスタックガードを使用しない。0以外の場合は `dev_compiler_stack_guard_margin_kb` より大きく、2097152(2GiB)以下。デフォルトは 8192。 | 開発用のため将来的に削除/変更される可能性あり|
+|dev_compiler_stack_guard_margin_kb| 整数 | スタックガード区画の終わりに確保する余白の大きさ(KiB)。区画の残りがこれを下回るとエラーになる。64以上。`dev_compiler_stack_guard_size_kb` が0でない場合は、それより小さいこと。デフォルトは 256。 | 開発用のため将来的に削除/変更される可能性あり|
 
 ## udfセクション
 
