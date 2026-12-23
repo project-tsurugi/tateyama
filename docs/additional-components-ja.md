@@ -334,7 +334,8 @@ tateyama-bootstrap を `-DINSTALL_EXAMPLES=ON` でビルドすると、追加ラ
 * オブジェクトライブラリを単体テストとリンクする
 * 単体テスト用に visibility を変更してビルドする (非推奨)
 
-以下は、CMake でオブジェクトライブラリを用いて追加ライブラリの単体テストを行う場合の構成例である:
+以下は、CMake でオブジェクトライブラリを用いて追加ライブラリの単体テストを行う場合の構成例である。
+[追加ライブラリの配置](#追加ライブラリの配置) の例のうち、`example-component` を定義する部分 (`add_library` から `set_target_properties` まで) をこれに置き換える:
 
 ```cmake
 add_library(example-component-objects OBJECT example_component.cpp)
